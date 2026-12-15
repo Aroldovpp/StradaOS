@@ -328,6 +328,7 @@ final class Relay {
     // ───────────────────────── Spotify (media session) ─────────────────────────
 
     volatile int artSent;
+    private long lastArtAt;
     private volatile String uriArtKey;
     private volatile Bitmap uriArt;
     private volatile String loadingKey;
@@ -395,12 +396,30 @@ final class Relay {
         } catch (Throwable e) { return false; }
     }
 
+    // ── brief interruptions (Camera, the mic, leaving Spotify): hold the last song instead of «nothing playing» ──
+    private static final long HOLD_MS = 60000;
+    private long holdUntil;
+    private String heldTitle, heldArtist, heldSource, heldArtB64;
+    private long heldDur = -1, heldPos = -1;
+    private final Runnable holdEnd = new Runnable() { public void run() {
+        if (ctl == null && SystemClock.elapsedRealtime() >= holdUntil) { heldTitle = null; logLine("Spotify still gone after 60 s: card cleared"); sendMedia(true); }
+    }};
+
     /** Spotify's session first (the one Android Auto plays); otherwise whatever is playing. */
     private void pick(List<MediaController> list) {
         MediaController best = null;
         if (list != null) {
             for (MediaController m : list) if (SPOTIFY.equals(m.getPackageName())) { best = m; break; }
-            if (best == null) for (MediaController m : list) if (playing(m)) { best = m; break; }
+            // Spotify's session just vanished (another app took the audio): keep its song for a while, don't jump to
+            // whatever else is playing (a video, the camera…)
+            boolean holding = best == null && heldTitle != null && SystemClock.elapsedRealtime() < holdUntil;
+            if (best == null && !holding) for (MediaController m : list) if (playing(m)) { best = m; break; }
+        }
+        if (best == null && ctl != null && SPOTIFY.equals(ctl.getPackageName()) && heldTitle != null) {
+            holdUntil = SystemClock.elapsedRealtime() + HOLD_MS;
+            ui.removeCallbacks(holdEnd);
+            ui.postDelayed(holdEnd, HOLD_MS + 500);
+            logLine("Spotify's session disappeared (another app took the audio?): holding «" + heldTitle + "» for 60 s");
         }
         if (ctl != null && best != null && ctl.getSessionToken().equals(best.getSessionToken())) { sendMedia(false); return; }
         if (ctl != null) try { ctl.unregisterCallback(cb); } catch (Throwable ignored) { }
@@ -415,7 +434,15 @@ final class Relay {
             JSONObject o = new JSONObject();
             o.put("t", "media");
             MediaController c = ctl;
-            if (c == null) {
+            long now0 = SystemClock.elapsedRealtime();
+            if (c == null && heldTitle != null && now0 < holdUntil) {
+                // holding the last Spotify song through an interruption: shown as paused, same cover
+                o.put("source", heldSource).put("title", heldTitle).put("artist", heldArtist).put("playing", false);
+                if (heldDur > 0) o.put("dur", heldDur);
+                if (heldPos >= 0) o.put("pos", heldPos);
+                if (force || now0 - lastArtAt > 30000) { o.put("art", heldArtB64 != null ? heldArtB64 : ""); lastArtAt = now0; }
+                mediaStatus = "holding «" + heldTitle + "» (Spotify interrupted)";
+            } else if (c == null) {
                 o.put("clear", true);
                 mediaStatus = "no music session on the phone";
             } else {
@@ -461,12 +488,26 @@ final class Relay {
                 // until the relay restarted). The picture always travels in the same message as its title, so a late
                 // cover can't land on the wrong song.
                 String key = title + "|" + artist + "|" + (art == null ? "none" : artSig(art));
-                if (!key.equals(lastArtKey)) {
+                boolean sameSong = (title + "|" + artist).equals(heldTitle + "|" + heldArtist);
+                if (art == null && sameSong && heldArtB64 != null) {
+                    // same song but Spotify stopped sending its picture for a moment: keep the last good one
+                    if (force || now0 - lastArtAt > 30000) { o.put("art", heldArtB64); lastArtAt = now0; }
+                } else if (!key.equals(lastArtKey) || now0 - lastArtAt > 30000) {
+                    // new picture, or 30 s since the last one: send it (a lost cover comes back without restarting)
                     String b64 = art != null ? jpeg(art, 320) : "";
                     o.put("art", b64);
                     lastArtKey = key;
+                    lastArtAt = now0;
                     artSent++;
+                    if (art != null) heldArtB64 = b64;
+                    else if (!sameSong) heldArtB64 = null;
                 }
+                if (pl || !sameSong) { holdUntil = 0; }
+                heldTitle = title;
+                heldArtist = artist;
+                heldSource = label(c.getPackageName());
+                if (m != null && m.getLong(MediaMetadata.METADATA_KEY_DURATION) > 0) heldDur = m.getLong(MediaMetadata.METADATA_KEY_DURATION);
+                if (o.has("pos")) heldPos = o.optLong("pos", -1);
                 mediaStatus = label(c.getPackageName()) + ": «" + title + "» — " + artist + (pl ? " · playing" : " · paused")
                     + (art != null ? " · has cover" : " · no cover");
             }

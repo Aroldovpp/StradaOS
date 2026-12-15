@@ -3288,6 +3288,7 @@ public class Main extends Activity {
             mapClipView = clip;
         } else place(board, card, mapX, mapY, mapW, mapH);
         mapCardView = card;
+        if (!premium) glowBorder(card, 0xFF22D3EE);   // CR-V: borde cian del mapa
         // 2.35 «Mapa y video»: la tarjeta es un carrusel. La página del mapa lleva todo lo de siempre (botones, clima,
         // navegación); la del video, solo el video (sin el mapa de adorno: alrededor se ve el fondo del tema).
         // Mirage Glass: la ventana muestra el mapa o el celular (sin el carrusel de video)
@@ -4264,6 +4265,7 @@ public class Main extends Activity {
 
     private void buildAudioCard() {
         final FrameLayout card = card(audX, rowY, audW, cardH, CARD);
+        glowBorder(card, 0xFF1DB954);   // CR-V: borde verde Spotify
         // contenido centrado: la tarjeta es más ancha sin la del vehículo y más alta con la barra compacta
         final float dx = (audW - 248) / 2, dy = (cardH - 380) / 2;
         final TextView audioLbl = tv("AUDIO", 11, MUTED, true);
@@ -11218,6 +11220,27 @@ public class Main extends Activity {
         parent.addView(v, lp);
     }
 
+    /**
+     * CR-V: borde fino de color con un brillo suave hacia adentro, con las mismas esquinas redondas de la tarjeta (20).
+     * Va como «primer plano» de la tarjeta: se ve encima del mapa y aunque no suene nada. Ajustes → Mapa y clima → «Bordes de color».
+     */
+    private void glowBorder(FrameLayout v, int color) {
+        if (!prefs.getBoolean("panel_glow", true)) return;
+        int rgb = color & 0x00FFFFFF;
+        float r = 20 * s;
+        android.graphics.drawable.Drawable[] layers = new android.graphics.drawable.Drawable[4];
+        int[] alpha = {0x14, 0x22, 0x40, 0xFF};
+        float[] width = {9, 6, 3.5f, 1.6f};
+        for (int i = 0; i < layers.length; i++) {
+            GradientDrawable g = new GradientDrawable();
+            g.setCornerRadius(r);
+            g.setColor(0);
+            g.setStroke(Math.max(1, Math.round(width[i] * s)), (alpha[i] << 24) | rgb);
+            layers[i] = g;
+        }
+        try { v.setForeground(new android.graphics.drawable.LayerDrawable(layers)); } catch (Throwable ignored) { }
+    }
+
     private FrameLayout card(float x, float y, float w, float hh, int color) {
         FrameLayout c = new FrameLayout(this);
         c.setBackground(round(color, 20));
@@ -11818,6 +11841,9 @@ public class Main extends Activity {
         // Pantalla HCN con una canción local sonando (issue #5): el celular conectado por Bluetooth manda su canción
         // aunque esté en pausa; no reemplaza la del equipo. Al cambiar de fuente, el equipo borra el archivo y entra.
         if ("bt".equals(t.origin) && "hcn".equals(curOrigin) && Hcn.blocksBt()) return;
+        // CR-V: una fuente que pone el nombre de la app como título («X-Car») no es una canción: no borra la que se ve
+        if (t.title != null && t.source != null && t.title.trim().equalsIgnoreCase(t.source.trim()) && curTitle != null
+                && !curTitle.equalsIgnoreCase(t.title)) { t.title = null; t.artist = null; t.art = null; t.artSet = false; t.source = null; }
         boolean hasContent = t.title != null || t.artist != null;
         // Un aviso sin pista de otra fuente (p. ej. el sistema cuando entra la cámara de reversa)
         // no debe borrar ni pausar lo que muestra la fuente actual.
@@ -11832,6 +11858,7 @@ public class Main extends Activity {
             if (durMs <= 0 && t.durationMs > 0) durMs = t.durationMs;
             if (!posKnown && t.positionMs >= 0) { posBaseMs = t.positionMs; posBaseAt = now; posKnown = true; posSrc = "companion"; }
             if (playingState == null && t.playing != null) playingState = t.playing;
+            rememberCover();
             renderTrack();
             return;
         }
@@ -11926,6 +11953,8 @@ public class Main extends Activity {
         if (t.source != null) curSource = t.source;
         if (t.durationMs > 0) durMs = t.durationMs;
         if (t.artSet) curArt = t.art;
+        // CR-V: la última carátula buena de cada canción: si la fuente deja de mandarla un momento, vuelve sola
+        rememberCover();
         long pos = currentPos();
         if (t.positionMs >= 0) {
             // Con Android Auto, el tiempo bueno es el de la notificación de Open Headunit: si otra fuente (Bluetooth)
@@ -11940,6 +11969,20 @@ public class Main extends Activity {
         posBaseMs = pos;
         posBaseAt = now;
         renderTrack();
+    }
+
+    // ── CR-V: carátula por canción (las últimas 30) ──
+    private final java.util.LinkedHashMap<String, Bitmap> coverMem = new java.util.LinkedHashMap<String, Bitmap>(32, 0.75f, true) {
+        protected boolean removeEldestEntry(java.util.Map.Entry<String, Bitmap> e) { return size() > 30; }
+    };
+
+    private static String coverKeyOf(String title) { return title == null ? null : title.trim().toLowerCase(ES); }
+
+    private void rememberCover() {
+        String k = coverKeyOf(curTitle);
+        if (k == null) return;
+        if (curArt != null) coverMem.put(k, curArt);
+        else { Bitmap b = coverMem.get(k); if (b != null) curArt = b; }   // misma canción, sin carátula ahora: la de antes
     }
 
     /** Misma canción aunque una fuente la mande recortada o con otras mayúsculas. */
@@ -14919,6 +14962,11 @@ public class Main extends Activity {
         row(w, "Ciudad", "Vacío = automática por GPS", manual.length() > 0 ? manual : (weatherNow != null && weatherNow.city != null ? weatherNow.city + " (GPS)" : "Automática"),
             edit("city_manual", "Ciudad (vacío = automática por GPS)", ""));
         LinearLayout mo = section(body, "Mapa");
+        // CR-V: bordes de color del mapa (cian) y de la música (verde)
+        toggle(mo, "Bordes de color", "Un borde fino con brillo suave: cian en el mapa y verde en la música (diseño clásico)",
+            prefs.getBoolean("panel_glow", true), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("panel_glow", i == 1).apply(); rebuild(); showSettings(settingsCat);
+            }});
         // CR-V: barra de destino abajo del mapa (en los temas Clásico, Aurora y Cobalto)
         toggle(mo, "Barra de destino", "Abajo del mapa: «¿A dónde vamos?», Casa, Trabajo y Nuevo. Ocupa el lugar de los botones de Android Auto / CarPlay y del clima del mapa",
             prefs.getBoolean("map_dest_bar", true), new IntCb() { public void on(int i) {

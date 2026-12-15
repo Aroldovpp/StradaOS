@@ -160,7 +160,8 @@ public class MediaWatcher {
         shownSong = false;
         // CR-V: al cambiar de app, primero se borra lo de la anterior (antes, si la nueva no traía canción, se quedaba
         // el título y la carátula de la otra app)
-        if (changed && best != null) emitClear();
+        // (CR-V: not when the new one is the phone's X-Car session: a brief interruption there must not wipe the song)
+        if (changed && best != null && !isPhone(best)) emitClear();
         if (current != null) try { current.registerCallback(cb, ui); } catch (Throwable ignored) { }
         emit();
     }
@@ -308,8 +309,10 @@ public class MediaWatcher {
                 t.art = art;
                 t.artSet = true;
             }
+            // CR-V: «X-Car» / «Android Auto» as the title is the app's name, not a song (phone audio interrupted)
+            if (t.title != null && t.source != null && t.title.trim().equalsIgnoreCase(t.source.trim())) t.title = null;
             if (t.title != null || t.artist != null) shownSong = true;
-            else if (!shownSong) {
+            else if (!shownSong && !isPhone(current)) {
                 // CR-V: la app aún no manda la canción (Spotify recién abierta): su nombre y la carátula vacía, no
                 // «Nada sonando» ni la canción de otra fuente
                 t.title = t.source;

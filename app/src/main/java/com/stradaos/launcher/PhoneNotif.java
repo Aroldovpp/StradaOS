@@ -107,6 +107,9 @@ final class PhoneNotif {
             if (old == null || !old.equals(tk)) MediaWatcher.kick(c);
             return;
         }
+        // CR-V: the app's own name («X-Car», «Android Auto», «Connected») isn't a song: ignore it (phone audio interrupted)
+        String lab = label(c, p);
+        if (title != null && (title.equalsIgnoreCase(lab) || title.equalsIgnoreCase("Android Auto") || title.toLowerCase(java.util.Locale.US).startsWith("connected"))) return;
         Listener l = listener;
         if (l == null || (title == null && text == null)) return;
         NowPlaying.Track t = new NowPlaying.Track();
