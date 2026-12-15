@@ -213,6 +213,7 @@ public class Main extends Activity {
         Trial.refresh(this, false);              // 2.51: interruptor de la prueba de temas (prueba.json)
         if (Trial.theme(this) != null) h.postDelayed(trialTick, 15000);
         LiveMapView.headingUp = prefs.getBoolean("map_heading", false);
+        try { VehicleMarker.load(this); } catch (Throwable ignored) { }   // CR-V: marcador del vehículo
         LiveMapView.carLow = prefs.getInt("map_car_pos", 0) == 1;
         lm = (LocationManager) getSystemService(LOCATION_SERVICE);
         if (getPackageName().endsWith(".debug") && getIntent() != null && "saltar".equals(getIntent().getStringExtra("prueba")))
@@ -1388,6 +1389,43 @@ public class Main extends Activity {
                 else if ("fecha".equals(v)) pickDate("¿Cuándo fue la última vez?", 0, new LongCb() { public void on(long w) { } });
                 else if ("hora".equals(v)) askDarkTime("dark_start", 18 * 60, "Oscuro desde");
                 else if ("copia-guardar".equals(v)) backupSave0();
+                // ── CR-V: pruebas automáticas del emulador (crv-test.sh) ──
+                else if (v.startsWith("crv-marker:")) {
+                    final File f = new File(v.substring("crv-marker:".length()));
+                    markerSaveOwn(new CarPhoto.Opener() { public InputStream open() throws Exception { return new java.io.FileInputStream(f); } });
+                }
+                else if (v.startsWith("crv-marker-size:")) {
+                    prefs.edit().putFloat("marker_size", VehicleMarker.SIZES[Integer.parseInt(v.substring(16))]).apply();
+                    VehicleMarker.load(Main.this); if (liveMap != null) liveMap.invalidate();
+                }
+                else if ("crv-marker-preview".equals(v)) markerPreview();
+                else if ("crv-home".equals(v)) { closeSettings(); rebuild(); }
+                else if (v.startsWith("crv-backup-save:")) {
+                    File f = Backup.save(Main.this, Backup.primary(), v.substring(16), Backup.build(Main.this));
+                    Guard.log("PRUEBA crv-copia guardada: " + f);
+                }
+                else if (v.startsWith("crv-backup-restore:")) {
+                    File f = new File(v.substring(19));
+                    String err = Backup.apply(Main.this, new String(Backup.readAll(new java.io.FileInputStream(f)), "UTF-8"));
+                    Guard.log("PRUEBA crv-copia restaurada: error=" + err);
+                    reloadAll();
+                }
+                else if ("crv-voice-preview".equals(v)) Nav.preview(Main.this);
+                else if (v.startsWith("crv-media:")) {
+                    String m = v.substring(10);
+                    int code = "next".equals(m) ? KeyEvent.KEYCODE_MEDIA_NEXT : "prev".equals(m) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
+                    mediaClick(code).onClick(null);
+                }
+                else if ("crv-dump".equals(v)) {
+                    Guard.log("PRUEBA crv-estado: titulo=" + curTitle + " artista=" + curArtist + " origen=" + curOrigin + " app=" + curPkg
+                        + " caratula=" + (curArt != null ? curArt.getWidth() + "x" + curArt.getHeight() + "#" + Integer.toHexString(curArt.getPixel(curArt.getWidth() / 2, curArt.getHeight() / 2)) : "no")
+                        + " sonando=" + playingState + " voz=" + prefs.getString("nav_voice_style", "normal") + "/" + prefs.getBoolean("nav_voice", true)
+                        + " marcador=" + prefs.getString("marker_mode", "arrow") + "/" + (VehicleMarker.bmp != null) + "/" + VehicleMarker.size
+                        + " bordes=" + prefs.getBoolean("panel_glow", true) + " azul=" + prefs.getBoolean("map_navy", true)
+                        + " spotify=" + prefs.getBoolean("prefer_spotify", false) + "/" + prefs.getString("spotify_from", "phone")
+                        + " cuadrada=" + prefs.getBoolean("cover_square", true) + " companion=" + CompanionLink.via()
+                        + " nombre=" + prefs.getString("user_name", ""));
+                }
                 else if ("copia-restaurar".equals(v)) backupRestore0();
                 else if ("copia-prueba".equals(v)) {
                     // ida y vuelta: se guarda una copia, se cambian datos, se restaura y deben volver los de antes
@@ -11737,6 +11775,81 @@ public class Main extends Activity {
         };
     }
 
+    // ── CR-V: marcador del vehículo ──
+
+    /** Elegir el PNG: de la memoria / USB (con miniaturas) o de la galería, como la imagen de fondo de Mirage. */
+    private void markerPick() {
+        final ImageCb read = new ImageCb() { public void on(CarPhoto.Opener o) { markerSaveOwn(o); } };
+        new TB(this, dlg())
+            .setTitle("Elegir PNG…")
+            .setItems(new String[]{"Memoria / USB", "Galería"}, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                if (w == 0 && Canal.PLAY && Store.saf()) pickImageDocument(REQ_ICON, read);
+                else if (w == 0) {
+                    findImages(20000, "Buscando imágenes…", new FilesCb() { public void on(List<File> found) {
+                        if (found.isEmpty()) { toast("No encontré imágenes (.png/.jpg). Cópialas a la memoria USB o a Download."); return; }
+                        float keep = s;
+                        s = uiS;
+                        try { imageList(found, read); } finally { s = keep; }
+                    }});
+                } else {
+                    try {
+                        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                        i.setType("image/png");
+                        iconWait = read;
+                        startActivityForResult(Intent.createChooser(i, I18n.t("Elige la imagen")), REQ_ICON);
+                    } catch (Throwable e) { iconWait = null; toast("No se pudo abrir la imagen"); }
+                }
+            }})
+            .setNegativeButton("Cancelar", null)
+            .show();
+    }
+
+    /** Guarda el PNG elegido (sin quitarle la transparencia), lo activa y muestra la vista previa. */
+    private void markerSaveOwn(final CarPhoto.Opener o) {
+        new Thread(new Runnable() { public void run() {
+            boolean ok = false, transp = false;
+            try {
+                Bitmap src = CarPhoto.decode(o);
+                if (src != null) { transp = VehicleMarker.hasTransparency(src); ok = VehicleMarker.save(Main.this, src); src.recycle(); }
+            } catch (Throwable e) { Guard.log("Marcador: imagen: " + e); }
+            final boolean fok = ok, ft = transp;
+            runOnUiThread(new Runnable() { public void run() {
+                if (!fok) { toast("No se pudo abrir la imagen"); return; }
+                prefs.edit().putString("marker_mode", "png").apply();
+                VehicleMarker.load(Main.this);
+                if (liveMap != null) liveMap.invalidate();
+                if (!ft) toast("La imagen no tiene fondo transparente: se verá su recuadro");
+                Guard.log("PRUEBA marcador: guardado=" + (VehicleMarker.bmp != null) + " transparente=" + ft);
+                if (settingsView != null) showSettings(settingsCat);
+                markerPreview();
+            }});
+        }}).start();
+    }
+
+    /** Vista previa: el marcador sobre un fondo de mapa oscuro, derecho y girado 45° (como al doblar). */
+    private void markerPreview() {
+        Bitmap b = VehicleMarker.bmp;
+        if (b == null) { toast("No hay PNG: se usa la flecha"); return; }
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER);
+        int pad = (int) (16 * s);
+        row.setPadding(pad, pad, pad, pad);
+        for (int a : new int[]{0, 45}) {
+            FrameLayout box = new FrameLayout(this);
+            box.setBackground(round(0xFF151B27, 14));
+            ImageView iv = new ImageView(this);
+            iv.setImageBitmap(b);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setRotation(a);
+            int sz = Math.round(46 * s * VehicleMarker.size);
+            box.addView(iv, new FrameLayout.LayoutParams(sz, sz, Gravity.CENTER));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams((int) (120 * s), (int) (120 * s));
+            lp.leftMargin = lp.rightMargin = (int) (8 * s);
+            row.addView(box, lp);
+        }
+        new TB(this, dlg()).setTitle("Vista previa").setView(row).setPositiveButton("OK", null).show();
+    }
+
     /** CR-V: lista de voces instaladas (mejores y sin internet primero); al tocar una, se guarda y se prueba. */
     private void pickNavVoice() {
         if (SDK < 21) return;
@@ -15051,6 +15164,38 @@ public class Main extends Activity {
         String manual = prefs.getString("city_manual", "");
         row(w, "Ciudad", "Vacío = automática por GPS", manual.length() > 0 ? manual : (weatherNow != null && weatherNow.city != null ? weatherNow.city + " (GPS)" : "Automática"),
             edit("city_manual", "Ciudad (vacío = automática por GPS)", ""));
+        // CR-V: marcador del vehículo en el mapa: la flecha o un PNG propio
+        {
+            final LinearLayout mk = section(body, "Marcador del vehículo");
+            final boolean png = "png".equals(prefs.getString("marker_mode", "arrow"));
+            segmented(mk, "Marcador", "Mi PNG: una imagen transparente vista desde arriba, con el frente hacia arriba. Va centrada en tu posición y gira con la dirección",
+                new String[]{"Flecha", "Mi PNG"}, png && VehicleMarker.bmp != null ? 1 : 0, new IntCb() { public void on(int i) {
+                    if (i == 1 && !VehicleMarker.file(Main.this).isFile()) { markerPick(); return; }
+                    prefs.edit().putString("marker_mode", i == 1 ? "png" : "arrow").apply();
+                    VehicleMarker.load(Main.this);
+                    if (liveMap != null) liveMap.invalidate();
+                    showSettings(settingsCat);
+                }});
+            row(mk, "Elegir PNG…", "De la memoria, una USB o la galería", null, new Runnable() { public void run() { markerPick(); } });
+            if (VehicleMarker.bmp != null) {
+                int si = 1;
+                for (int k = 0; k < VehicleMarker.SIZES.length; k++) if (Math.abs(VehicleMarker.SIZES[k] - VehicleMarker.size) < 0.01f) si = k;
+                segmented(mk, "Tamaño", null, new String[]{"S", "M", "L", "XL"}, si, new IntCb() { public void on(int i) {
+                    prefs.edit().putFloat("marker_size", VehicleMarker.SIZES[i]).apply();
+                    VehicleMarker.load(Main.this);
+                    if (liveMap != null) liveMap.invalidate();
+                    showSettings(settingsCat);
+                }});
+                row(mk, "Vista previa", null, null, new Runnable() { public void run() { markerPreview(); } });
+                row(mk, "Volver a la flecha", "Borra el PNG", null, new Runnable() { public void run() {
+                    prefs.edit().putString("marker_mode", "arrow").remove("marker_size").apply();
+                    VehicleMarker.file(Main.this).delete();
+                    VehicleMarker.load(Main.this);
+                    if (liveMap != null) liveMap.invalidate();
+                    showSettings(settingsCat);
+                }});
+            }
+        }
         // CR-V: sección propia arriba del todo para que se vea
         final LinearLayout vsec = section(body, "Voz de navegación");
         // CR-V: voz de navegación: estilo (normal / copiloto / silencio), qué voz y probarla. Siempre a la vista.
@@ -16177,6 +16322,7 @@ public class Main extends Activity {
     private void reloadAll() {
         I18n.init(this, prefs);
         LiveMapView.headingUp = prefs.getBoolean("map_heading", false);
+        try { VehicleMarker.load(this); } catch (Throwable ignored) { }   // CR-V: marcador del vehículo
         LiveMapView.carLow = prefs.getInt("map_car_pos", 0) == 1;
         applyThemeNow();
         applyAccent();

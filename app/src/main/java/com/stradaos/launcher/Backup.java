@@ -99,6 +99,10 @@ public class Backup {
             pr.put(k, o);
         }
         root.put("prefs", pr);
+        // CR-V: el PNG del marcador del vehículo
+        File mk = new File(c.getFilesDir(), VehicleMarker.FILE);
+        if (mk.isFile() && mk.length() > 0 && mk.length() < 2L * 1024 * 1024)
+            root.put("marker", Base64.encodeToString(readAll(new FileInputStream(mk)), Base64.NO_WRAP));
         // la foto del vehículo (un PNG pequeño) va dentro del mismo archivo
         File photo = new File(c.getFilesDir(), CarPhoto.FILE);
         if (photo.isFile() && photo.length() > 0 && photo.length() < 6L * 1024 * 1024) {
@@ -401,6 +405,14 @@ public class Backup {
                 try { os.write(data); } finally { os.close(); }
             }
             if (icons != null) AppIcons.replaceAll(c, icons);
+            // CR-V: marcador del vehículo (si la copia no lo trae, se borra el de ahora: queda la flecha)
+            File mk = new File(c.getFilesDir(), VehicleMarker.FILE);
+            String mkB = root.optString("marker", "");
+            if (mkB.length() > 0) {
+                FileOutputStream mo = new FileOutputStream(mk);
+                try { mo.write(Base64.decode(mkB, Base64.DEFAULT)); } finally { mo.close(); }
+            } else if (mk.isFile()) mk.delete();
+            VehicleMarker.load(c);
             return null;
         } catch (Throwable ex) {
             Guard.log("Restaurar copia: " + ex);

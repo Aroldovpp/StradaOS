@@ -55,14 +55,85 @@ jobs:
           path: |
             app/build/outputs/apk/debug/*.apk
             companion/build/outputs/apk/debug/*.apk
+            testapps/fakespotify/build/outputs/apk/debug/*.apk
+
+  # Installs and tests the new build on an Android 11 emulator at the stereo's 1024x600 (see .github/scripts/crv-test.sh):
+  # upgrade over the build now published, menus, voice preview, PNG marker, backup + restore into a clean install,
+  # Spotify card with a stand-in Spotify, Companion. Results, screenshots and the sample test backup go to the
+  # «crvtest-data» branch (kept apart from any real backup). If any check fails, nothing is published.
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: StradaOS-CRV-prueba
+          path: apks
+      - name: Inputs
+        run: |
+          cp $(find apks -name '*.apk' | grep -v -e Companion -e FakeSpotify -e Play | head -1) new.apk
+          cp $(find apks -name 'StradaOS-Companion.apk') companion.apk
+          cp $(find apks -name 'FakeSpotify.apk') fakespotify.apk
+          cp .github/test-data/marker.png .github/test-data/carphoto.png .
+          curl -fsSL --retry 3 -o prev.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/crv-prueba/StradaOS-CRV-prueba.apk" || rm -f prev.apk
+          curl -fsSL --retry 3 -o sample-prev.json "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/crvtest-data/StradaOS-backup-crv-sample.json" || rm -f sample-prev.json
+          ls -la *.apk *.png *.json 2>/dev/null || true
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Emulator tests
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          arch: x86_64
+          target: default
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
+          emulator-boot-timeout: 900
+          script: bash .github/scripts/crv-test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: crv-test-results
+          path: crvtest
+      - name: Save results and the sample test backup («crvtest-data» branch)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          OK=$([ -f crvtest/results.txt ] && ! grep -q '^FAIL' crvtest/results.txt && echo 1 || echo 0)
+          mkdir out && cd out
+          git init -q -b crvtest-data
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          if git fetch -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" crvtest-data 2>/dev/null; then git checkout -q FETCH_HEAD -- . 2>/dev/null || true; fi
+          rm -rf last-run && mkdir last-run && cp -r ../crvtest/* last-run/ 2>/dev/null || true
+          # the sample backup is replaced only by a run where everything passed
+          if [ "$OK" = 1 ] && [ -f ../crvtest/StradaOS-backup-crv-sample.json ]; then cp ../crvtest/StradaOS-backup-crv-sample.json .; fi
+          printf 'CR-V emulator tests. last-run/ = the latest run (%s, %s). StradaOS-backup-crv-sample.json = the sample test backup (test data only, not a real backup).\n' "${GITHUB_SHA::7}" "$([ "$OK" = 1 ] && echo passed || echo FAILED)" > README.txt
+          git add -A; git commit -q -m "CR-V test ${GITHUB_SHA::7}: $([ "$OK" = 1 ] && echo passed || echo FAILED)"
+          git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:crvtest-data
+
+  publish:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: StradaOS-CRV-prueba
+          path: apks
       - name: Publish to the «crv-prueba» release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/*.apk StradaOS-CRV-prueba.apk
-          cp companion/build/outputs/apk/debug/StradaOS-Companion.apk StradaOS-Companion.apk
+          cp $(find apks -name '*.apk' | grep -v -e Companion -e FakeSpotify | head -1) StradaOS-CRV-prueba.apk
+          cp $(find apks -name 'StradaOS-Companion.apk') StradaOS-Companion.apk
           SHORT=$(git rev-parse --short HEAD)
-          NOTES=$(printf 'CR-V test build of StradaOS (installs next to the regular app as «StradaOS Prueba»).\n\nBuilt from %s on %s.\n\nStereo: https://github.com/%s/releases/download/crv-prueba/StradaOS-CRV-prueba.apk\nPhone: https://github.com/%s/releases/download/crv-prueba/StradaOS-Companion.apk' "$SHORT" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REPOSITORY")
+          NOTES=$(printf 'CR-V test build of StradaOS (installs next to the regular app as «StradaOS Prueba»).\n\nBuilt from %s on %s. Passed the emulator tests (results: branch crvtest-data).\n\nStereo: https://github.com/%s/releases/download/crv-prueba/StradaOS-CRV-prueba.apk\nPhone: https://github.com/%s/releases/download/crv-prueba/StradaOS-Companion.apk' "$SHORT" "$GITHUB_REF_NAME" "$GITHUB_REPOSITORY" "$GITHUB_REPOSITORY")
           git tag -f crv-prueba
           git push -f origin refs/tags/crv-prueba
           if gh release view crv-prueba >/dev/null 2>&1; then

@@ -2488,3 +2488,14 @@ De noche: base azul marino, autopistas cálidas, parques y agua que se distingue
 Azul noche	Navy night
 Estilo de voz	Voice style
 Ruta en tu celular	Route on your phone
+Marcador del vehículo	Vehicle marker
+Marcador	Marker
+Mi PNG	My PNG
+Flecha	Default arrow
+Elegir PNG…	Choose PNG…
+Volver a la flecha	Reset to arrow
+Borra el PNG	Removes the PNG
+De la memoria, una USB o la galería	From storage, a USB drive or the gallery
+La imagen no tiene fondo transparente: se verá su recuadro	The image has no transparent background: its box will show
+No hay PNG: se usa la flecha	No PNG: using the arrow
+Mi PNG: una imagen transparente vista desde arriba, con el frente hacia arriba. Va centrada en tu posición y gira con la dirección	My PNG: a transparent top-down image with the front pointing up. It's centered on your position and turns with your direction

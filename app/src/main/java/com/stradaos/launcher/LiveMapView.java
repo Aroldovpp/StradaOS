@@ -206,6 +206,8 @@ public class LiveMapView extends View {
     private final Paint tile = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint grid = new Paint();
     private final Paint arrow = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint markerPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);   // CR-V
+    private final RectF markerDst = new RectF();
     private final Paint halo = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint text = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint corner = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -2070,6 +2072,17 @@ public class LiveMapView extends View {
         if (k < 0.999f) c.scale(1f, Math.max(0.5f, k), x, y);
         c.drawCircle(x, y, 22 * s, halo);
         c.rotate(rotated || Float.isNaN(dBr) ? 0 : dBr, x, y);
+        // CR-V: PNG propio (trompa hacia arriba), centrado en la posición y girado con el rumbo como la flecha
+        Bitmap own = VehicleMarker.bmp;
+        if (own != null && !own.isRecycled()) {
+            float hh = 46 * s * VehicleMarker.size;
+            float ww = hh * own.getWidth() / (float) own.getHeight();
+            if (ww > hh * 1.6f) { ww = hh * 1.6f; hh = ww * own.getHeight() / (float) own.getWidth(); }
+            markerDst.set(x - ww / 2f, y - hh / 2f, x + ww / 2f, y + hh / 2f);
+            c.drawBitmap(own, null, markerDst, markerPaint);
+            c.restore();
+            return;
+        }
         tri.reset();
         tri.moveTo(x, y - 14 * s);
         tri.lineTo(x + 10 * s, y + 11 * s);

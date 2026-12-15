@@ -1,0 +1,232 @@
+#!/bin/bash
+# CR-V release test on the Android emulator (1024x600, Android 11). Everything that can be checked without the real
+# stereo, the Samsung, X-Car, Bluetooth or real GPS. Writes crvtest/results.txt (PASS/FAIL per check), screenshots,
+# the sample backup, and fails (exit 1) if any check fails, so crv-apk.yml doesn't publish.
+#
+# Inputs (current folder): new.apk (this build), companion.apk, fakespotify.apk, marker.png, carphoto.png,
+#   prev.apk (the release now published, for the upgrade test; optional), sample-prev.json (the saved test backup; optional)
+PKG=com.stradaos.launcher.debug
+ACT=$PKG/com.stradaos.launcher.Main
+COMP=com.stradaos.crv.companion
+OUT=crvtest; mkdir -p $OUT
+R=$OUT/results.txt; : > $R
+FAILS=0
+pass() { echo "PASS  $1" | tee -a $R; }
+fail() { echo "FAIL  $1" | tee -a $R; FAILS=$((FAILS+1)); }
+check() { if eval "$2"; then pass "$1"; else fail "$1"; fi; }
+note() { echo "NOTE  $1" | tee -a $R; }
+
+adb wait-for-device
+for i in $(seq 1 120); do [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ] && break; sleep 3; done
+sleep 10
+adb shell input keyevent 82 || true
+adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0
+
+go() { adb shell am start -n $ACT --es prueba "$1" >/dev/null 2>&1; sleep "${2:-4}"; }
+shot() { adb shell screencap -p /data/local/tmp/s.png && adb pull /data/local/tmp/s.png "$OUT/$1.png" >/dev/null; }
+prefs() { adb shell run-as $PKG cat shared_prefs/launcher.xml 2>/dev/null; }
+pref() { prefs | grep -o "name=\"$1\"[^>]*>[^<]*<\|name=\"$1\" value=\"[^\"]*\"" | head -1; }
+logs() { adb shell run-as $PKG cat files/fallos.txt 2>/dev/null; }
+state() { : ; go crv-dump 3; logs | grep "PRUEBA crv-estado" | tail -1; }
+dumpui() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb shell cat /sdcard/ui.xml > $OUT/ui.xml 2>/dev/null; }
+# bounds center of the first node whose text is exactly $1
+find_text() { python3 - "$1" <<'P'
+import re,sys
+t=sys.argv[1]
+x=open('crvtest/ui.xml',encoding='utf-8',errors='ignore').read()
+for m in re.finditer(r'<node [^>]*>', x):
+    n=m.group(0)
+    tm=re.search(r' text="([^"]*)"', n); bm=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
+    if tm and bm and tm.group(1).replace('&amp;','&').replace('&#8230;','…')==t:
+        a,b,c,d=map(int,bm.groups()); print((a+c)//2,(b+d)//2); break
+P
+}
+# scroll the settings page down until the text shows; 0 = found
+seek() { for k in $(seq 1 14); do dumpui; [ -n "$(find_text "$1")" ] && return 0; adb shell input swipe 640 500 640 170 350; sleep 1; done; return 1; }
+tap_text() { seek "$1" || return 1; xy=$(find_text "$1"); adb shell input tap $xy; sleep 2; return 0; }
+crashed() { adb logcat -d | grep -q "FATAL EXCEPTION"; }
+
+adb push marker.png /data/local/tmp/marker.png >/dev/null
+adb push carphoto.png /data/local/tmp/carphoto.png >/dev/null
+adb shell chmod 644 /data/local/tmp/marker.png /data/local/tmp/carphoto.png
+
+# ───────── 1. previous release → sample layout ─────────
+UPGRADE=0
+if [ -f prev.apk ]; then
+  adb install -g prev.apk | tail -1 && UPGRADE=1
+fi
+[ $UPGRADE = 1 ] || adb install -g new.apk | tail -1
+go saltar 15; go idioma:en 6
+# sample dashboard: vehicle left / map center / Spotify right is the classic layout; a few shortcuts; a car photo;
+# a name; Prefer Spotify (phone first); Co-pilot voice style (if that build has it)
+go demo-barra 4
+adb shell run-as $PKG cp /data/local/tmp/carphoto.png files/car_custom.png
+adb shell am force-stop $PKG; sleep 1
+cat > sample.sed <<'SED'
+s#</map>#<string name="user_name">Aroldo test</string><boolean name="prefer_spotify" value="true" /><string name="spotify_from">phone</string><string name="nav_voice_style">copilot</string><boolean name="panel_glow" value="true" /></map>#
+SED
+adb push sample.sed /data/local/tmp/sample.sed >/dev/null; adb shell chmod 644 /data/local/tmp/sample.sed
+adb shell run-as $PKG sed -i -f /data/local/tmp/sample.sed shared_prefs/launcher.xml
+go crv-home 8
+shot 01-sample-dashboard-before
+prefs > $OUT/prefs-before.xml
+note "previous build installed first: $([ $UPGRADE = 1 ] && echo yes || echo 'no (first run)')"
+
+# ───────── 2. upgrade to this build over it ─────────
+adb install -r -g new.apk | tail -1
+go crv-home 10
+prefs > $OUT/prefs-after-upgrade.xml
+for k in user_name prefer_spotify spotify_from nav_voice_style dock_2 dock_3; do
+  b=$(grep -o "name=\"$k\"[^/]*" $OUT/prefs-before.xml | head -1); a=$(grep -o "name=\"$k\"[^/]*" $OUT/prefs-after-upgrade.xml | head -1)
+  check "upgrade keeps setting $k" '[ -n "$b" ] && [ "$b" = "$a" ]'
+done
+check "upgrade keeps the car photo" 'adb shell run-as $PKG ls files/car_custom.png >/dev/null 2>&1'
+shot 02-dashboard-after-upgrade
+
+# ───────── 3. Settings → Map & weather: Navigation voice ─────────
+go ajustes:7 5
+for t in "Navigation voice" "Voice style" "Normal" "Co-pilot" "Muted" "Preview voice"; do
+  check "Map & weather shows «$t»" 'seek "$t"'
+done
+shot 03-settings-voice
+tap_text "Co-pilot" && check "tapping Co-pilot saves it" 'pref nav_voice_style | grep -q copilot'
+adb logcat -c
+tap_text "Preview voice"; sleep 4
+check "Preview voice runs without a crash" '! crashed'
+adb shell dumpsys audio > $OUT/audio-after-preview.txt
+note "TTS engines on the emulator: $(adb shell cmd package query-services -a android.intent.action.TTS_SERVICE 2>/dev/null | grep -o 'packageName=[^ ]*' | sort -u | tr '\n' ' ')"
+tap_text "Muted" && check "Muted turns the voice off" 'pref nav_voice | grep -q false'
+tap_text "Co-pilot"
+
+# ───────── 4. colored borders toggle ─────────
+go ajustes:7 5
+check "Map & weather shows «Colored borders»" 'seek "Colored borders"'
+tap_text "Colored borders"; check "Colored borders can be turned off" 'pref panel_glow | grep -q false'
+go crv-home 5; shot 04-borders-off
+go ajustes:7 5; tap_text "Colored borders"; check "Colored borders can be turned back on" 'pref panel_glow | grep -q true'
+go crv-home 5; shot 05-borders-on
+
+# ───────── 5. vehicle marker PNG ─────────
+go ajustes:7 5
+for t in "Vehicle marker" "Default arrow" "My PNG" "Choose PNG…"; do check "Map & weather shows «$t»" 'seek "$t"'; done
+go crv-home 3
+go crv-marker:/data/local/tmp/marker.png 6
+dumpui; shot 06-marker-preview
+check "PNG import opens the preview" '[ -n "$(find_text "Preview")" ]'
+check "transparent PNG detected" 'logs | grep "PRUEBA marcador" | tail -1 | grep -q "transparente=true"'
+adb shell input keyevent 4; sleep 1
+check "PNG imported and active" 'state | grep -q "marcador=png/true"'
+go crv-marker-size:2 3
+check "marker size saved (L)" 'state | grep -q "marcador=png/true/1.35"'
+# GPS: two fixes heading north-east, then the map
+adb emu geo fix -76.0790 38.7720 >/dev/null; sleep 3; adb emu geo fix -76.0770 38.7735 >/dev/null; sleep 3
+adb emu geo fix -76.0750 38.7750 >/dev/null; sleep 4
+go crv-home 6; shot 07-map-with-marker
+adb shell am force-stop $PKG; sleep 1; go crv-home 8
+check "marker survives an app restart" 'state | grep -q "marcador=png/true/1.35"'
+adb shell run-as $PKG cp files/marker_custom.png files/marker_custom.bak
+adb shell "run-as $PKG sh -c 'echo broken > files/marker_custom.png'"
+adb shell am force-stop $PKG; sleep 1; go crv-home 8
+check "broken PNG falls back to the arrow (no crash)" 'state | grep -q "marcador=png/false" && ! crashed'
+adb shell run-as $PKG cp files/marker_custom.bak files/marker_custom.png
+adb shell am force-stop $PKG; sleep 1; go crv-home 8
+check "marker back after the file is repaired" 'state | grep -q "marcador=png/true"'
+go ajustes:7 5
+if tap_text "Reset to arrow"; then
+  check "«Reset to arrow» goes back to the default arrow" 'state | grep -q "marcador=arrow/false"'
+  go crv-home 4; shot 07b-map-default-arrow
+  go crv-marker:/data/local/tmp/marker.png 6; adb shell input keyevent 4; go crv-marker-size:2 3
+else fail "Map & weather shows «Reset to arrow» after choosing a PNG"; fi
+
+# ───────── 6. backup: normal export flow + sample backup + restore into a clean install ─────────
+adb logcat -c
+go copia-guardar 8
+check "normal «Save a backup» runs without a crash" '! crashed'
+shot 08-normal-backup
+adb shell input keyevent 4; sleep 1
+go crv-backup-save:StradaOS-backup-crv-sample.json 5
+SAMPLE=$(logs | grep "PRUEBA crv-copia guardada" | tail -1 | sed 's/.*guardada: //')
+check "sample backup written ($SAMPLE)" '[ -n "$SAMPLE" ] && adb shell ls "$SAMPLE" >/dev/null 2>&1'
+adb pull "$SAMPLE" $OUT/StradaOS-backup-crv-sample.json >/dev/null
+check "sample backup contains the marker PNG" 'grep -q "\"marker\"" $OUT/StradaOS-backup-crv-sample.json'
+check "sample backup contains the car photo" 'grep -q "\"photo\"" $OUT/StradaOS-backup-crv-sample.json'
+BEFORE=$(state)
+adb uninstall $PKG >/dev/null; adb install -g new.apk | tail -1
+go saltar 15; go idioma:en 5
+adb shell mkdir -p /sdcard/StradaOS; adb push $OUT/StradaOS-backup-crv-sample.json /sdcard/StradaOS/restore-test.json >/dev/null
+go crv-backup-restore:/sdcard/StradaOS/restore-test.json 8
+check "restore into a clean install reports no error" 'logs | grep "PRUEBA crv-copia restaurada" | tail -1 | grep -q "error=null"'
+AFTER=$(state)
+for f in voz= marcador= bordes= spotify= nombre=; do
+  check "restore brings back ${f%=}" '[ "$(echo "$BEFORE" | grep -o "$f[^ ]*")" = "$(echo "$AFTER" | grep -o "$f[^ ]*")" ]'
+done
+check "restore brings back the car photo" 'adb shell run-as $PKG ls files/car_custom.png >/dev/null 2>&1'
+go crv-home 6; shot 09-after-restore
+if [ -f sample-prev.json ]; then
+  adb push sample-prev.json /sdcard/StradaOS/restore-prev.json >/dev/null
+  go crv-backup-restore:/sdcard/StradaOS/restore-prev.json 8
+  check "the test backup saved by the previous release restores" 'logs | grep "PRUEBA crv-copia restaurada" | tail -1 | grep -q "error=null"'
+  go crv-backup-restore:/sdcard/StradaOS/restore-test.json 6
+else note "no saved test backup from a previous release yet (first run)"; fi
+
+# ───────── 7. Spotify card with a stand-in Spotify (title, square cover, controls, late cover) ─────────
+adb install -g fakespotify.apk | tail -1
+adb install -g companion.apk | tail -1
+adb shell cmd notification allow_listener $PKG/com.stradaos.launcher.MediaListener
+adb shell cmd notification allow_listener $COMP/$COMP.PhoneListener
+adb shell am start-foreground-service -n com.spotify.music/com.crv.fakespotify.Player -a start >/dev/null; sleep 4
+go crv-home 8
+S=$(state); echo "$S" > $OUT/state-spotify.txt
+check "card shows the Spotify title" 'echo "$S" | grep -q "titulo=Sky Walker"'
+check "card shows the right cover (red)" 'echo "$S" | grep -q "#ffe53935"'
+check "square cover is on" 'echo "$S" | grep -q "cuadrada=true"'
+shot 10-spotify-card
+go crv-media:next 4
+check "card ⏭ skips the same session" 'state | grep -q "titulo=Song Two .*#ff43a047"'
+go crv-media:play 3
+check "card ⏯ pauses" 'state | grep -q "sonando=false"'
+go crv-media:play 3
+check "card ⏯ resumes" 'state | grep -q "sonando=true"'
+adb shell am start-foreground-service -n com.spotify.music/com.crv.fakespotify.Player -a artlate >/dev/null; sleep 4
+check "late cover: new song gets its own cover (blue), not the previous one" 'state | grep -q "titulo=Song Three .*#ff1e88e5"'
+adb shell am start-foreground-service -n com.spotify.music/com.crv.fakespotify.Player -a next >/dev/null; sleep 4
+check "skipping from the phone side: card follows (yellow)" 'state | grep -q "titulo=Song Four .*#fffdd835"'
+shot 11-spotify-after-skips
+
+# ───────── 8. Companion on the same emulator (Wi-Fi link to StradaOS, share, interruption) ─────────
+adb shell am start-foreground-service -n $COMP/$COMP.RelayService --es why test >/dev/null; sleep 20
+adb shell am start -n $COMP/$COMP.MainActivity >/dev/null; sleep 3; shot 12-companion
+go crv-dump 3
+LINK=$(state | grep -o "companion=[^ ]*")
+note "Companion link on the emulator: $LINK (Bluetooth can't be tested here; Wi-Fi uses the emulator's own network)"
+if echo "$LINK" | grep -q "Wi-Fi"; then
+  pass "Companion connects to StradaOS by itself (Wi-Fi)"
+  adb shell am start-foreground-service -n com.spotify.music/com.crv.fakespotify.Player -a drop >/dev/null; sleep 3
+  D=$(state); echo "$D" > $OUT/state-during-drop.txt
+  check "interruption: card keeps the song (not «X-Car» or empty)" 'echo "$D" | grep -q "titulo=Song Four"'
+  sleep 8
+  check "after the interruption: right song and cover" 'state | grep -q "titulo=Song Four .*#fffdd835"'
+  # share from Google Maps (send to stereo mode) → preview on the stereo
+  adb shell am force-stop $COMP
+  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="share_mode">stereo</string>\n</map>\n' > relay.xml
+  adb push relay.xml /data/local/tmp/relay.xml >/dev/null; adb shell chmod 644 /data/local/tmp/relay.xml
+  adb shell run-as $COMP mkdir -p shared_prefs; adb shell run-as $COMP cp /data/local/tmp/relay.xml shared_prefs/relay.xml
+  adb shell am start-foreground-service -n $COMP/$COMP.RelayService --es why test >/dev/null; sleep 15
+  adb shell am start -n $COMP/$COMP.ShareActivity -a android.intent.action.SEND -t text/plain \
+    --es android.intent.extra.TEXT "'Talbot Health Center
+219 S Washington St, Easton, MD 21601
+https://www.google.com/maps/place/x/@38.77,-76.08,17z/data=!3d38.7741!4d-76.0765'" >/dev/null
+  sleep 6; dumpui; shot 13-share-preview
+  check "Google Maps share shows the preview on StradaOS" '[ -n "$(find_text "Talbot Health Center")" ]'
+  check "preview shows the full address" 'grep -q "219 S Washington St, Easton, MD 21601" $OUT/ui.xml'
+  adb shell input keyevent 4
+else
+  note "Companion didn't connect over the emulator's Wi-Fi: interruption and share-preview checks need the car"
+fi
+adb shell run-as $COMP cat shared_prefs/relay.xml > $OUT/companion-prefs.xml 2>/dev/null
+
+adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A 12 | head -80 > $OUT/crashes.txt
+check "no crashes during the whole test" '[ ! -s $OUT/crashes.txt ]'
+logs > $OUT/stradaos-log.txt
+echo "---"; echo "failures: $FAILS"
+[ $FAILS = 0 ]

@@ -1,0 +1,23 @@
+plugins {
+    id 'com.android.application'
+}
+
+// CR-V emulator tests only: a stand-in for Spotify (same package name, so StradaOS and Companion treat it as Spotify).
+// Never published.
+android {
+    namespace 'com.crv.fakespotify'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.spotify.music'
+        minSdk 26
+        targetSdk 30
+        versionCode 1
+        versionName 'test'
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+    lint { abortOnError false; checkReleaseBuilds false }
+    applicationVariants.configureEach { v -> v.outputs.configureEach { outputFileName = "FakeSpotify.apk" } }
+}
