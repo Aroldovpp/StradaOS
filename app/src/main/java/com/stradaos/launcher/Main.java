@@ -322,8 +322,12 @@ public class Main extends Activity {
                     h.post(new Runnable() { public void run() { showPhoneNav(app, title, text, icon, end); } });
                 }
                 // CR-V: un lugar compartido desde Google Maps en el celular → vista previa con «Ir»
-                public void onPhonePlace(final String name, final String addr, final double lat, final double lon) {
-                    h.post(new Runnable() { public void run() { showSharedPlace(name, addr, lat, lon); } });
+                public void onPhonePlace(final String name, final String addr, final double lat, final double lon, final boolean onPhone) {
+                    h.post(new Runnable() { public void run() {
+                        // CR-V: la ruta ya empezó en el celular (Android Auto): aquí solo se avisa; la maniobra llega sola
+                        if (onPhone) toast(I18n.t("Ruta en tu celular") + ": " + (name != null ? name : addr));
+                        else showSharedPlace(name, addr, lat, lon);
+                    }});
                 }
                 // CR-V: GPS del celular cuando el de la pantalla no tiene señal fresca (4 s): el carro sigue moviéndose
                 public void onPhoneLoc(final android.location.Location l) {
@@ -10350,6 +10354,8 @@ public class Main extends Activity {
         // CR-V: con el companion conectado, de fábrica la ruta va al celular (Android Auto la muestra; una sola ruta)
         if (t == null && phone) t = "phone_gmaps";
         if (t != null && t.startsWith("phone_")) return phone ? t : "internal";
+        // CR-V: pantalla sin internet y celular conectado: la ruta va al celular (sin hotspot, una sola ruta)
+        if (phone && !Nav.hasNetwork(this)) return "phone_gmaps";
         if (t == null) {
             String nav = pkgOf(prefs.getString("nav_app", null));
             t = PKG_WAZE.equals(nav) ? "waze" : PKG_GMAPS.equals(nav) ? "gmaps" : "internal";
@@ -15045,6 +15051,22 @@ public class Main extends Activity {
         String manual = prefs.getString("city_manual", "");
         row(w, "Ciudad", "Vacío = automática por GPS", manual.length() > 0 ? manual : (weatherNow != null && weatherNow.city != null ? weatherNow.city + " (GPS)" : "Automática"),
             edit("city_manual", "Ciudad (vacío = automática por GPS)", ""));
+        // CR-V: sección propia arriba del todo para que se vea
+        final LinearLayout vsec = section(body, "Voz de navegación");
+        // CR-V: voz de navegación: estilo (normal / copiloto / silencio), qué voz y probarla. Siempre a la vista.
+        {
+            boolean on = prefs.getBoolean("nav_voice", true);
+            int sel = !on ? 2 : "copilot".equals(prefs.getString("nav_voice_style", "normal")) ? 1 : 0;
+            segmented(vsec, "Estilo de voz", "Copiloto: tono más grave y una palabra corta antes de cada aviso. Las indicaciones no cambian",
+                new String[]{"Normal", "Copiloto", "Silencio"}, sel, new IntCb() { public void on(int i) {
+                    prefs.edit().putBoolean("nav_voice", i != 2).putString("nav_voice_style", i == 1 ? "copilot" : "normal").apply();
+                    Nav.applyVoice(Main.this);
+                    showSettings(settingsCat);
+                }});
+            if (SDK >= 21) row(vsec, "Voz", "Las voces instaladas en esta pantalla. Más voces: instala «Speech Services by Google» desde Play Store",
+                prefs.getString("nav_voice_name", I18n.t("La de siempre")), new Runnable() { public void run() { pickNavVoice(); } });
+            row(vsec, "Probar voz", "Una indicación de ejemplo con la voz y el estilo elegidos", null, new Runnable() { public void run() { Nav.preview(Main.this); } });
+        }
         LinearLayout mo = section(body, "Mapa");
         // CR-V: mapa azul noche (como el boceto)
         toggle(mo, "Mapa azul noche", "De noche: base azul marino, autopistas cálidas, parques y agua que se distinguen y la ruta en cian. Apágalo para volver al estilo de noche que elegiste",
@@ -15125,20 +15147,6 @@ public class Main extends Activity {
         row(nv, "App de navegación preferida", "Se abre con el botón del mapa (Waze, Maps, OsmAnd… o integrada en el mapa)", autoLabel("nav_app", NAV_PKGS, "Toca para elegir"),
             new Runnable() { public void run() { pickFor("nav_app", "Navegación"); } });
         final boolean navIn = "internal".equals(prefs.getString("nav_app", null));
-        // CR-V: voz de navegación: estilo (normal / copiloto / silencio), qué voz y probarla. Siempre a la vista.
-        {
-            boolean on = prefs.getBoolean("nav_voice", true);
-            int sel = !on ? 2 : "copilot".equals(prefs.getString("nav_voice_style", "normal")) ? 1 : 0;
-            segmented(nv, "Voz de navegación", "Copiloto: tono más grave y una palabra corta antes de cada aviso. Las indicaciones no cambian",
-                new String[]{"Normal", "Copiloto", "Silencio"}, sel, new IntCb() { public void on(int i) {
-                    prefs.edit().putBoolean("nav_voice", i != 2).putString("nav_voice_style", i == 1 ? "copilot" : "normal").apply();
-                    Nav.applyVoice(Main.this);
-                    showSettings(settingsCat);
-                }});
-            if (SDK >= 21) row(nv, "Voz", "Las voces instaladas en esta pantalla. Más voces: instala «Speech Services by Google» desde Play Store",
-                prefs.getString("nav_voice_name", I18n.t("La de siempre")), new Runnable() { public void run() { pickNavVoice(); } });
-            row(nv, "Probar voz", "Una indicación de ejemplo con la voz y el estilo elegidos", null, new Runnable() { public void run() { Nav.preview(Main.this); } });
-        }
         if (navIn) {
             toggle(nv, "Tráfico en vivo", "Muestra congestión en el mapa y evita trancones (usa clave gratis de TomTom)", prefs.getBoolean("map_traffic", false), new IntCb() { public void on(int i) {
                 prefs.edit().putBoolean("map_traffic", i == 1).apply();

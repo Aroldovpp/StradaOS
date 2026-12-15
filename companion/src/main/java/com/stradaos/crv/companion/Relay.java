@@ -563,6 +563,15 @@ final class Relay {
     // ───────────────────────── place shared from Google Maps → stereo preview ─────────────────────────
     private volatile String pendingPlace;
 
+    /** «The route started on the phone»: the stereo just shows a note (nothing to calculate there). */
+    void sendPlaceNote(String name, String address, double lat, double lon) {
+        try {
+            JSONObject o = new JSONObject().put("t", "place").put("handled", "phone").put("name", name).put("address", address);
+            if (!Double.isNaN(lat) && !Double.isNaN(lon)) o.put("lat", lat).put("lon", lon);
+            sendAll(o.toString());
+        } catch (Throwable ignored) { }
+    }
+
     /** Sends now if the stereo is connected; otherwise keeps it and sends it when the stereo connects. */
     boolean sendPlace(String name, String address, double lat, double lon) {
         try {
@@ -726,6 +735,11 @@ final class Relay {
         return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
     }
 
+    String shareModeName() {
+        String m = prefs.getString("share_mode", "gmaps");
+        return "waze".equals(m) ? "Waze on this phone" : "stereo".equals(m) ? "StradaOS on the stereo (needs the stereo online)" : "Google Maps on this phone";
+    }
+
     boolean batteryFree() {
         try { return ((android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(ctx.getPackageName()); }
         catch (Throwable e) { return false; }
@@ -743,6 +757,7 @@ final class Relay {
             + "\n  Bluetooth: " + btStatus
             + "\n  Wi-Fi: " + wifiStatus
             + "\nSpotify: " + mediaStatus + " (" + sentMedia + " sent, " + artSent + " covers)"
+            + "\nShared places open in: " + shareModeName()
             + "\nPhone GPS: " + gpsStatus + " (" + locSent + " sent)"
             + "\nDirections: " + navStatus + " (" + sentNav + " sent)"
             + "\nButtons pressed on the stereo: " + cmds

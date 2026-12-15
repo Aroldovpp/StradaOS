@@ -78,6 +78,13 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName())));
             }
         }});
+        button(l, "Shared places open in… (Google Maps / Waze on this phone, or the stereo)", new View.OnClickListener() { public void onClick(View v) {
+            final String[] keys = {"gmaps", "waze", "stereo"};
+            String[] names = {"Google Maps on this phone (Android Auto shows it)", "Waze on this phone (Android Auto shows it)", "StradaOS on the stereo (needs the stereo online)"};
+            new AlertDialog.Builder(MainActivity.this).setTitle("When you share a place to StradaOS")
+                .setItems(names, (d, w) -> { Relay.get(MainActivity.this).prefs.edit().putString("share_mode", keys[w]).apply(); tick.run(); })
+                .show();
+        }});
         button(l, "Reconnect now (troubleshooting)", new View.OnClickListener() { public void onClick(View v) {
             Relay r = Relay.get(MainActivity.this);
             if (!r.isRunning()) startForegroundService(new Intent(MainActivity.this, RelayService.class).putExtra("why", "reconnect button"));

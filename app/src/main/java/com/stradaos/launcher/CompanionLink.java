@@ -45,7 +45,7 @@ final class CompanionLink {
         void onPhoneNav(String app, String title, String text, Bitmap icon, boolean end);
         void onPhoneLoc(android.location.Location l);
         /** A place shared from Google Maps on the phone (lat/lon NaN if the link had no coordinates). */
-        void onPhonePlace(String name, String address, double lat, double lon);
+        void onPhonePlace(String name, String address, double lat, double lon, boolean onPhone);
     }
     static volatile long locAt;
     static volatile int locCount;
@@ -248,7 +248,9 @@ final class CompanionLink {
             double lat = o.has("lat") ? o.optDouble("lat") : Double.NaN, lon = o.has("lon") ? o.optDouble("lon") : Double.NaN;
             lastNav = "place shared from the phone: " + name + " · " + addr + (Double.isNaN(lat) ? " (no coordinates)" : "");
             Listener li = listener;
-            if (li != null) li.onPhonePlace(name, addr, lat, lon);
+            boolean onPhone = "phone".equals(o.optString("handled"));
+            if (onPhone) lastNav = "route started on the phone: " + name;
+            if (li != null) li.onPhonePlace(name, addr, lat, lon, onPhone);
             return;
         }
         if ("loc".equals(t)) {

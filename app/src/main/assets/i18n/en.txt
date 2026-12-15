@@ -2486,3 +2486,5 @@ necesita internet	needs internet
 Mapa azul noche	Navy night map
 De noche: base azul marino, autopistas cálidas, parques y agua que se distinguen y la ruta en cian. Apágalo para volver al estilo de noche que elegiste	At night: a navy base, warm highways, parks and water you can tell apart, and a cyan route. Turn it off to go back to the night style you picked
 Azul noche	Navy night
+Estilo de voz	Voice style
+Ruta en tu celular	Route on your phone

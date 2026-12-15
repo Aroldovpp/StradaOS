@@ -34,6 +34,14 @@ public class ShareActivity extends Activity {
             ui.post(new Runnable() { public void run() {
                 if (p == null) {
                     Toast.makeText(getApplicationContext(), "Couldn't read a place from that share", Toast.LENGTH_LONG).show();
+                } else if (!"stereo".equals(r.prefs.getString("share_mode", "gmaps"))) {
+                    // default: navigate right here on the phone (Android Auto shows it; mobile data, no hotspot);
+                    // the stereo only gets a note, and the next-turn banner arrives on its own
+                    String mode = r.prefs.getString("share_mode", "gmaps");
+                    boolean ok = navigateHere(mode, p);
+                    r.sendPlaceNote(p.name, p.address, p.lat, p.lon);
+                    r.logLine("shared place: " + p.name + " → " + (ok ? "route started on the phone (" + mode + ")" : "couldn't open " + mode));
+                    if (!ok) Toast.makeText(getApplicationContext(), "Couldn't open " + ("waze".equals(mode) ? "Waze" : "Google Maps"), Toast.LENGTH_LONG).show();
                 } else {
                     boolean sent = r.sendPlace(p.name, p.address, p.lat, p.lon);
                     r.logLine("shared place: " + p.name + " · " + p.address + " · " + (Double.isNaN(p.lat) ? "no coordinates" : p.lat + "," + p.lon)
@@ -47,6 +55,21 @@ public class ShareActivity extends Activity {
     }
 
     static final class Place { String name, address; double lat = Double.NaN, lon = Double.NaN; }
+
+    /** Start navigation on this phone in Google Maps or Waze (we're in the foreground, so Android allows it). */
+    private boolean navigateHere(String mode, Place p) {
+        boolean coords = !Double.isNaN(p.lat) && !Double.isNaN(p.lon);
+        String q = coords ? p.lat + "," + p.lon : (p.address != null ? p.address : p.name);
+        String enc = Uri.encode(q);
+        String url = "waze".equals(mode)
+            ? (coords ? "https://waze.com/ul?ll=" + enc + "&navigate=yes" : "https://waze.com/ul?q=" + enc + "&navigate=yes")
+            : "google.navigation:q=" + enc;
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                .setPackage("waze".equals(mode) ? Relay.WAZE : Relay.GMAPS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (Throwable e) { return false; }
+    }
 
     private static final Pattern URL_RE = Pattern.compile("https?://\\S+");
     private static final Pattern PLACE_RE = Pattern.compile("!3d(-?\\d+\\.\\d+)!4d(-?\\d+\\.\\d+)");
