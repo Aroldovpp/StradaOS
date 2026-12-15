@@ -59,13 +59,32 @@ public class MainActivity extends Activity {
         l.addView(hint);
         button(l, "2. Allow Bluetooth and notifications", new View.OnClickListener() { public void onClick(View v) { askPerms(); } });
         button(l, "3. Pick your stereo (paired Bluetooth device)", new View.OnClickListener() { public void onClick(View v) { pickStereo(); } });
-        button(l, "4. Start / stop relay", new View.OnClickListener() { public void onClick(View v) {
+        button(l, "4. Start relay (automatic from now on) / Stop", new View.OnClickListener() { public void onClick(View v) {
             Relay r = Relay.get(MainActivity.this);
-            if (r.isRunning()) stopService(new Intent(MainActivity.this, RelayService.class));
-            else startForegroundService(new Intent(MainActivity.this, RelayService.class));
+            // Start once: it stays on, starts with the phone and reconnects by itself. Stop turns automatic off too.
+            if (r.isRunning()) {
+                r.prefs.edit().putBoolean("auto_on", false).apply();
+                stopService(new Intent(MainActivity.this, RelayService.class));
+            } else {
+                r.prefs.edit().putBoolean("auto_on", true).apply();
+                startForegroundService(new Intent(MainActivity.this, RelayService.class).putExtra("why", "started by you"));
+            }
             h.postDelayed(tick, 300);
         }});
-        button(l, "5. Allow \"Appear on top\" (so the stereo can start routes here)", new View.OnClickListener() { public void onClick(View v) {
+        button(l, "5. Battery: Unrestricted (so it reconnects with the phone locked)", new View.OnClickListener() { public void onClick(View v) {
+            try {
+                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:" + getPackageName())));
+            } catch (Throwable e) {
+                startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + getPackageName())));
+            }
+        }});
+        button(l, "Reconnect now (troubleshooting)", new View.OnClickListener() { public void onClick(View v) {
+            Relay r = Relay.get(MainActivity.this);
+            if (!r.isRunning()) startForegroundService(new Intent(MainActivity.this, RelayService.class).putExtra("why", "reconnect button"));
+            else r.reconnect();
+            h.postDelayed(tick, 300);
+        }});
+        button(l, "6. Allow \"Appear on top\" (so the stereo can start routes here)", new View.OnClickListener() { public void onClick(View v) {
             startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName())));
         }});
         button(l, "Share report", new View.OnClickListener() { public void onClick(View v) {

@@ -147,22 +147,68 @@ final class Relay {
 
     private static void nap(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) { } }
 
+    // ── automatic reconnection: back off while the stereo isn't there (car off, StradaOS still starting), retry at once
+    //    when something changes (the stereo's Bluetooth connects, Wi-Fi changes, «Reconnect now») ──
+    private final Object wake = new Object();
+    private long nextBt, nextWifi, btWait = 5000, wifiWait = 5000;
+    private static final long MIN_WAIT = 5000, MAX_WAIT = 120000;
+    volatile boolean stereoAcl;   // the saved stereo is connected over Bluetooth right now (from the system's broadcasts)
+
+    /** Retry now (stereo's Bluetooth just connected, Wi-Fi changed, or the user pressed «Reconnect now»). */
+    void kick(String why) {
+        synchronized (wake) {
+            nextBt = nextWifi = 0;
+            btWait = wifiWait = MIN_WAIT;
+            wake.notifyAll();
+        }
+        logLine("reconnect: " + why);
+    }
+
+    /** «Reconnect now»: drop the current links and connect again (resends song, cover and next turn). */
+    void reconnect() {
+        Link a = bt, b = wifi;
+        if (a != null) a.close();
+        if (b != null) b.close();
+        kick("manual");
+    }
+
     private void loop() {
         long lastBeat = 0;
         while (running) {
-            if (bt == null || bt.dead) { bt = null; tryBluetooth(); }
-            if (wifi == null || wifi.dead) { wifi = null; tryWifi(); }
             long now = SystemClock.elapsedRealtime();
+            if ((bt == null || bt.dead) && now >= nextBt) {
+                bt = null;
+                tryBluetooth();
+                synchronized (wake) {
+                    if (bt != null) btWait = MIN_WAIT;
+                    else {
+                        // stereo's Bluetooth is connected but StradaOS didn't answer yet (still starting): retry soon;
+                        // car off / out of range: back off up to 2 min (no hammering, little battery)
+                        btWait = stereoAcl ? Math.min(btWait * 2, 20000) : Math.min(btWait * 2, MAX_WAIT);
+                        nextBt = SystemClock.elapsedRealtime() + btWait;
+                    }
+                }
+            }
+            if ((wifi == null || wifi.dead) && now >= nextWifi) {
+                wifi = null;
+                tryWifi();
+                synchronized (wake) {
+                    if (wifi != null) wifiWait = MIN_WAIT;
+                    else { wifiWait = Math.min(wifiWait * 2, MAX_WAIT); nextWifi = SystemClock.elapsedRealtime() + wifiWait; }
+                }
+            }
+            now = SystemClock.elapsedRealtime();
             if (now - lastBeat > 5000 && (bt != null || wifi != null)) {
                 lastBeat = now;
                 ui.post(new Runnable() { public void run() { sendMedia(false); } });
             }
-            nap(bt != null || wifi != null ? 2000 : 8000);
+            long sleep = bt != null || wifi != null ? 2000 : Math.max(1000, Math.min(nextBt, nextWifi) - now);
+            synchronized (wake) { try { wake.wait(Math.min(sleep, 15000)); } catch (InterruptedException ignored) { } }
         }
     }
 
     private void onLinkUp(final Link l) {
-        logLine("connected to the stereo via " + l.via);
+        logLine("connected to the stereo via " + l.via + " — resending song, cover and next turn");
         l.send("{\"t\":\"hello\",\"v\":1,\"device\":" + JSONObject.quote(Build.MANUFACTURER + " " + Build.MODEL) + "}");
         ui.post(new Runnable() { public void run() { lastArtKey = null; sendMedia(true); resendNav(); } });
     }
@@ -188,6 +234,8 @@ final class Relay {
             l.close();
             logLine("lost the stereo (" + l.via + ")");
             if (l == bt) btStatus = "disconnected, retrying"; else wifiStatus = "disconnected, retrying";
+            // brief drop: try again right away (then back off if the stereo is really gone)
+            synchronized (wake) { if (l == bt) { nextBt = 0; btWait = MIN_WAIT; } else { nextWifi = 0; wifiWait = MIN_WAIT; } wake.notifyAll(); }
         }}, "relay-read");
         t.setDaemon(true);
         t.start();
@@ -213,7 +261,7 @@ final class Relay {
             reader(l, s.getInputStream());
             onLinkUp(l);
         } catch (Throwable e) {
-            btStatus = "can't reach StradaOS over Bluetooth (" + e.getMessage() + "), retrying";
+            btStatus = "can't reach StradaOS over Bluetooth (" + e.getMessage() + "), next try in " + (btWait * 2 / 1000) + " s";
         }
     }
 
@@ -580,9 +628,17 @@ final class Relay {
         return Base64.encodeToString(o.toByteArray(), Base64.NO_WRAP);
     }
 
+    boolean batteryFree() {
+        try { return ((android.os.PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).isIgnoringBatteryOptimizations(ctx.getPackageName()); }
+        catch (Throwable e) { return false; }
+    }
+
     /** Text for the screen and the «Share report» button. */
     String report() {
         return "StradaOS Companion " + Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE
+            + "\nAutomatic: " + (prefs.getBoolean("auto_on", false) ? "ON (starts with the phone, reconnects by itself)" : "off")
+            + " · battery: " + (batteryFree() ? "unrestricted" : "OPTIMIZED (Android may stop it)")
+            + " · stereo Bluetooth: " + (stereoAcl ? "connected" : "not connected")
             + "\nRelay: " + (running ? "ON" : "off") + " · notification access: " + (PhoneListener.connected ? "connected" : "NOT connected")
             + " · appear on top: " + (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(ctx) ? "allowed" : "NOT allowed")
             + "\nConnected to the stereo: " + (via() != null ? "YES via " + via() : "no")
