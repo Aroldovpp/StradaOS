@@ -222,9 +222,9 @@ if echo "$LINK" | grep -q "Wi-Fi"; then
     --es android.intent.extra.TEXT "'Talbot Health Center
 219 S Washington St, Easton, MD 21601
 https://www.google.com/maps/place/x/@38.77,-76.08,17z/data=!3d38.7741!4d-76.0765'" >/dev/null
-  sleep 5; adb shell am start -n $ACT >/dev/null; sleep 3; dumpui; shot 13-share-preview
-  check "Google Maps share shows the preview on StradaOS" '[ -n "$(find_text "Talbot Health Center")" ]'
-  check "preview shows the full address" 'grep -q "219 S Washington St, Easton, MD 21601" $OUT/ui.xml'
+  sleep 6; shot 13-share-preview
+  check "StradaOS receives the shared place with its coordinates" 'logs | grep "PRUEBA crv-lugar:" | tail -1 | grep -q "nombre=Talbot Health Center dir=219 S Washington St, Easton, MD 21601 lat=38.7741 lon=-76.0765 celular=false"'
+  check "Google Maps share opens the preview on StradaOS (name + full address)" 'logs | grep "PRUEBA crv-lugar-vista:" | tail -1 | grep -q "Talbot Health Center | 219 S Washington St, Easton, MD 21601"'
   adb shell input keyevent 4
 else
   note "Companion didn't connect over the emulator's Wi-Fi: interruption and share-preview checks need the car"

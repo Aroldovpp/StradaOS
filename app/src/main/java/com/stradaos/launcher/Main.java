@@ -324,6 +324,7 @@ public class Main extends Activity {
                 }
                 // CR-V: un lugar compartido desde Google Maps en el celular → vista previa con «Ir»
                 public void onPhonePlace(final String name, final String addr, final double lat, final double lon, final boolean onPhone) {
+                    Guard.log("PRUEBA crv-lugar: nombre=" + name + " dir=" + addr + " lat=" + lat + " lon=" + lon + " celular=" + onPhone);
                     h.post(new Runnable() { public void run() {
                         // CR-V: la ruta ya empezó en el celular (Android Auto): aquí solo se avisa; la maniobra llega sola
                         if (onPhone) toast(I18n.t("Ruta en tu celular") + ": " + (name != null ? name : addr));
@@ -10447,6 +10448,7 @@ public class Main extends Activity {
             dist = mi ? String.format(java.util.Locale.US, "%.1f mi", d[0] / 1609.34f) : String.format(java.util.Locale.US, "%.1f km", d[0] / 1000f);
         }
         String msg = (addr != null && !addr.equals(p.name) ? addr + "\n" : "") + (dist.length() > 0 ? I18n.t("A {} en línea recta").replace("{}", dist) : "");
+        Guard.log("PRUEBA crv-lugar-vista: " + p.name + " | " + msg.replace("\n", " | "));
         new TB(this, dlg()).raw()
             .setTitle(p.name)
             .setMessage(msg.length() > 0 ? msg : I18n.t("Compartido desde Google Maps"))
