@@ -1,0 +1,52 @@
+plugins {
+    id 'com.android.application'
+}
+
+// CR-V: «StradaOS Companion» for the phone (Samsung). Test build only, signed with the same CI test key as StradaOS Prueba.
+def crvKs = System.getenv('CRV_TEST_KEYSTORE')
+
+android {
+    namespace 'com.stradaos.crv.companion'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.stradaos.crv.companion'
+        minSdk 26
+        targetSdk 34
+        versionCode 1
+        versionName '0.1-crv'
+    }
+
+    signingConfigs {
+        if (crvKs) {
+            crvtest {
+                storeFile file(crvKs)
+                storePassword 'android'
+                keyAlias 'crvtest'
+                keyPassword 'android'
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (crvKs) signingConfig signingConfigs.crvtest
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+
+    applicationVariants.configureEach { variant ->
+        variant.outputs.configureEach {
+            outputFileName = "StradaOS-Companion.apk"
+        }
+    }
+}

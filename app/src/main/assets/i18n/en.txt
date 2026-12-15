@@ -2449,3 +2449,8 @@ Esta pantalla	This screen
 Barra de destino	Destination bar
 Abajo del mapa: «¿A dónde vamos?», Casa, Trabajo y Nuevo. Ocupa el lugar de los botones de Android Auto / CarPlay y del clima del mapa	Below the map: “Where to?”, Home, Work and New. It takes the place of the map's Android Auto / CarPlay buttons and weather
 Nuevo	New
+StradaOS Companion del celular	StradaOS Companion (phone)
+Conectado por {}	Connected via {}
+Recibe la canción de Spotify y la próxima maniobra de Maps / Waze desde la app del celular, por Bluetooth o Wi-Fi	Receives the Spotify song and the next Maps / Waze turn from the phone app, over Bluetooth or Wi-Fi
+Se activa al reiniciar StradaOS	Takes effect after restarting StradaOS
+Se desactiva al reiniciar StradaOS	Turns off after restarting StradaOS

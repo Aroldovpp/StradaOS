@@ -314,6 +314,16 @@ public class Main extends Activity {
         bt = new BtBridge(this, new BtBridge.Listener() {
             public void onBtState(NowPlaying.Track t) { showTrack(t); }
         });
+        // CR-V: «StradaOS Companion» en el celular (Spotify del celular y la próxima maniobra de Maps / Waze)
+        if (prefs.getBoolean("companion_on", true)) {
+            CompanionLink.listener = new CompanionLink.Listener() {
+                public void onPhoneMedia(final NowPlaying.Track t) { h.post(new Runnable() { public void run() { showTrack(t); } }); }
+                public void onPhoneNav(final String app, final String title, final String text, final Bitmap icon, final boolean end) {
+                    h.post(new Runnable() { public void run() { showPhoneNav(app, title, text, icon, end); } });
+                }
+            };
+            try { CompanionLink.start(this); } catch (Throwable ignored) { }
+        }
         try {
             hcn = new Hcn(this, new NowPlaying.Listener() {
                 public void onTrack(NowPlaying.Track t) { showTrack(t); }
@@ -3467,6 +3477,36 @@ public class Main extends Activity {
         });
         navHud = hud;
         place(card, hud, 12, 12, mapW - 24, 72);
+        // CR-V: la próxima maniobra de Google Maps / Waze del celular (companion), en el mismo lugar que la de StradaOS
+        LinearLayout pn = new LinearLayout(this);
+        pn.setOrientation(LinearLayout.HORIZONTAL);
+        pn.setGravity(Gravity.CENTER_VERTICAL);
+        pn.setBackground(round((CARD & 0x00FFFFFF) | 0xEB000000, 16));
+        pn.setPadding((int) (10 * s), (int) (8 * s), (int) (12 * s), (int) (8 * s));
+        FrameLayout pnBox = new FrameLayout(this);
+        pnBox.setBackground(round(RED, 12));
+        phoneNavIc = new ImageView(this);
+        phoneNavIc.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        int ip = (int) (6 * s);
+        phoneNavIc.setPadding(ip, ip, ip, ip);
+        pnBox.addView(phoneNavIc, new FrameLayout.LayoutParams(-1, -1));
+        pn.addView(pnBox, new LinearLayout.LayoutParams((int) (48 * s), (int) (48 * s)));
+        LinearLayout pnMid = new LinearLayout(this);
+        pnMid.setOrientation(LinearLayout.VERTICAL);
+        pnMid.setPadding((int) (12 * s), 0, 0, 0);
+        phoneNavTitle = tv("", 18, TEXT, true);
+        phoneNavTitle.setSingleLine(true);
+        phoneNavText = tv("", 13, SOFT, false);
+        phoneNavText.setMaxLines(2);
+        pnMid.addView(phoneNavTitle);
+        pnMid.addView(phoneNavText);
+        pn.addView(pnMid, new LinearLayout.LayoutParams(0, -2, 1));
+        phoneNavApp = tv("", 11, MUTED, true);
+        pn.addView(phoneNavApp);
+        pn.setVisibility(View.GONE);
+        place(card, pn, 12, 12, mapW - 24, 72);
+        phoneNavBox = pn;
+        if (phoneNavShown != null) renderPhoneNav();
 
         // 2.18: qué botones de conexión se ven (Reinaldo, MIGSGx #12). Con uno o ninguno, el clima usa el espacio libre.
         String cm = prefs.getString("conn_buttons", "both");
@@ -4151,6 +4191,7 @@ public class Main extends Activity {
 
     private void updateNavHud() {
         Nav.Route r = Nav.active;
+        if (phoneNavBox != null && r != null) phoneNavBox.setVisibility(View.GONE);   // CR-V: la ruta de StradaOS manda
         boolean mph = useMph();
         Nav.Step st = Nav.currentStep();
         if (topNavPill != null) {
@@ -4172,7 +4213,7 @@ public class Main extends Activity {
             if (navLaneBox != null) navLaneBox.setVisibility(View.GONE);
             paintLimitSign();   // 2.48: el límite de la vía también se ve sin ruta
             if (camBadgeTv != null) camBadgeTv.setVisibility(View.GONE);
-            mapTagBox.setVisibility(View.VISIBLE);
+            mapTagBox.setVisibility(phoneNavBox != null && phoneNavBox.getVisibility() == View.VISIBLE ? View.GONE : View.VISIBLE);
             return;
         }
         mapTagBox.setVisibility(View.GONE);
@@ -11557,6 +11598,8 @@ public class Main extends Activity {
                 if (mediaWatcher != null && ("ms".equals(curOrigin) || ("bc".equals(curOrigin) && curPkg != null))) {
                     try { done = mediaWatcher.command(which, curPkg); } catch (Throwable ignored) { }
                 }
+                // CR-V: canción del companion del celular: el botón va a la sesión de Spotify del celular
+                if (!done && "ph".equals(curOrigin)) { try { done = CompanionLink.command(which); } catch (Throwable ignored) { } }
                 // CR-V: celular por X-Car con notificación de solo texto: se aprieta el botón de esa notificación
                 if (!done && "xn".equals(curOrigin)) { try { done = PhoneNotif.press(which); } catch (Throwable ignored) { } }
                 // CR-V: Spotify por su aviso (broadcast) sin sesión a la vista: la tecla va directo a Spotify
@@ -11576,7 +11619,7 @@ public class Main extends Activity {
     /** CR-V: 0 la fuente preferida, 1 la otra (celular por X-Car / Spotify de la pantalla), 2 cualquier otra. */
     private int pkgRank(String pkg) {
         if (pkg == null || SDK < 21) return 2;
-        boolean ph = PhoneNotif.isPhoneApp(this, pkg), sp = !ph && NowPlaying.SPOTIFY.equals(pkg);
+        boolean ph = CompanionLink.PKG.equals(pkg) || PhoneNotif.isPhoneApp(this, pkg), sp = !ph && NowPlaying.SPOTIFY.equals(pkg);
         if (!ph && !sp) return 2;
         boolean phoneFirst = !"stereo".equals(prefs.getString("spotify_from", "phone"));
         return phoneFirst == ph ? 0 : 1;
@@ -11740,9 +11783,21 @@ public class Main extends Activity {
         // CR-V: el aviso (broadcast) de Spotify repite lo que ya da su sesión multimedia, sin carátula ni controles.
         // Si se aceptaba, la tarjeta pasaba a «bc» y ⏯ ⏭ ya no iban a Spotify. Con la sesión a la vista, se ignora.
         if ("bc".equals(t.origin) && NowPlaying.SPOTIFY.equals(t.pkg) && mediaWatcher != null && mediaWatcher.hasPackage(NowPlaying.SPOTIFY)) return;
+        // CR-V: el companion del celular es el respaldo de X-Car. Si X-Car ya muestra esta misma canción, solo completa lo
+        // que falte (carátula, tiempo); si muestra otra (vieja) o nada, la tarjeta pasa a lo del celular.
+        if ("ph".equals(t.origin) && !t.clear && curOrigin != null && !"ph".equals(curOrigin) && t.title != null && sameTitle(t.title, curTitle)) {
+            if (curArt == null && t.art != null) curArt = t.art;
+            if (durMs <= 0 && t.durationMs > 0) durMs = t.durationMs;
+            if (!posKnown && t.positionMs >= 0) { posBaseMs = t.positionMs; posBaseAt = now; posKnown = true; posSrc = "companion"; }
+            if (playingState == null && t.playing != null) playingState = t.playing;
+            renderTrack();
+            return;
+        }
+        // si lo del celular se borra y la tarjeta muestra otra fuente, no se toca
+        if ("ph".equals(t.origin) && t.clear && curOrigin != null && !"ph".equals(curOrigin)) return;
         // CR-V «Preferir Spotify»: mientras suena la fuente preferida (celular por X-Car o Spotify de la pantalla), otra de
         // menor rango no le cambia la tarjeta (los avisos de MediaWatcher ya vienen elegidos por rango)
-        if (hasContent && !t.clear && !"ms".equals(t.origin) && preferSpotify() && curPkg != null && !curPkg.equals(t.pkg)
+        if (hasContent && !t.clear && !"ms".equals(t.origin) && !"ph".equals(t.origin) && preferSpotify() && curPkg != null && !curPkg.equals(t.pkg)
                 && Boolean.TRUE.equals(playingState) && pkgRank(curPkg) <= pkgRank(t.pkg)) return;
         // Con Android Auto conectado el celular manda la misma canción también por Bluetooth (AVRCP), a cada segundo
         // y a veces sin título (solo tiempo o estado). Mientras Android Auto sea la fuente, Bluetooth solo aporta
@@ -12029,11 +12084,53 @@ public class Main extends Activity {
         return NotifArt.lastPosMs + (Boolean.FALSE.equals(NotifArt.lastPlaying) ? 0 : age);
     }
 
+    // ── CR-V: próxima maniobra del celular (companion) ──
+    private LinearLayout phoneNavBox;
+    private ImageView phoneNavIc;
+    private TextView phoneNavTitle, phoneNavText, phoneNavApp;
+    private String[] phoneNavShown;     // app, título, texto (null = nada)
+    private Bitmap phoneNavIcon;
+    private long phoneNavAt;
+
+    private void showPhoneNav(String app, String title, String text, Bitmap icon, boolean end) {
+        if (end || (title == null && text == null)) { phoneNavShown = null; phoneNavIcon = null; }
+        else {
+            phoneNavShown = new String[]{app, title, text};
+            if (icon != null) phoneNavIcon = icon;
+            phoneNavAt = SystemClock.elapsedRealtime();
+            h.removeCallbacks(phoneNavStale);
+            h.postDelayed(phoneNavStale, 120000);
+        }
+        renderPhoneNav();
+    }
+
+    /** Sin novedades del celular en 2 min (se cortó la conexión o terminó la ruta sin aviso): se quita. */
+    private final Runnable phoneNavStale = new Runnable() { public void run() {
+        if (SystemClock.elapsedRealtime() - phoneNavAt >= 115000) { phoneNavShown = null; renderPhoneNav(); }
+    }};
+
+    private void renderPhoneNav() {
+        if (phoneNavBox == null) return;
+        boolean show = phoneNavShown != null && Nav.active == null;   // la ruta de StradaOS tiene su propia barra
+        phoneNavBox.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (show) {
+            phoneNavTitle.setText(phoneNavShown[1] != null ? phoneNavShown[1] : "");
+            phoneNavText.setText(phoneNavShown[2] != null ? phoneNavShown[2] : "");
+            String app = phoneNavShown[0];
+            phoneNavApp.setText("com.waze".equals(app) ? "Waze" : app != null && app.contains("maps") ? "Maps" : "");
+            if (phoneNavIcon != null) { phoneNavIc.setImageBitmap(phoneNavIcon); phoneNavIc.setVisibility(View.VISIBLE); }
+            else phoneNavIc.setVisibility(View.INVISIBLE);
+        }
+        if (mapTagBox != null && Nav.active == null) mapTagBox.setVisibility(show ? View.GONE : View.VISIBLE);
+    }
+
     /** CR-V: Ajustes → Música → «Probar las fuentes de música» (Android 5+). También queda en StradaDiag/fuentes-musica.txt. */
     private void showMusicSources() {
         if (SDK < 21) return;
         String r;
         try { r = MusicSources.report(this); } catch (Throwable e) { r = "Error: " + e; }
+        r = r + "\n\n4) StradaOS Companion (phone)\n  " + CompanionLink.report()
+            + "\n  Card now: " + (curOrigin != null ? curOrigin : "—") + " / " + (curPkg != null ? curPkg : "—") + " · «" + curTitle + "»";
         java.io.File f = MusicSources.save(r);
         if (f != null) r = r + "\n\n" + I18n.t("Se guardó en") + " " + f.getAbsolutePath();
         new TB(this, dlg()).raw().diag()
@@ -14628,6 +14725,15 @@ public class Main extends Activity {
             }});
         row(c, "¿Quién abre Android Auto?", "Si se abre solo al conectar el celular, lo hace X-Car o la pantalla, no StradaOS", null,
             new Runnable() { public void run() { aaOwnerHelp(); } });
+        // CR-V: la app «StradaOS Companion» del celular (Bluetooth o Wi-Fi, sin hotspot)
+        toggle(c, "StradaOS Companion del celular", CompanionLink.connected()
+                ? I18n.t("Conectado por {}").replace("{}", String.valueOf(CompanionLink.via()))
+                : "Recibe la canción de Spotify y la próxima maniobra de Maps / Waze desde la app del celular, por Bluetooth o Wi-Fi",
+            prefs.getBoolean("companion_on", true), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("companion_on", i == 1).apply();
+                toast(i == 1 ? "Se activa al reiniciar StradaOS" : "Se desactiva al reiniciar StradaOS");
+                showSettings(C_CONN);
+            }});
         // 2.44: la pantalla del celular por Wi-Fi con StradaOS Link (gratis, sobre cualquier tema)
         LinearLayout ph = section(body, "Pantalla del celular");
         toggle(ph, "Pantalla del celular", "Mira tu celular Android aquí con la app StradaOS Link, por Wi-Fi", phoneOn(), new IntCb() { public void on(int i) {
