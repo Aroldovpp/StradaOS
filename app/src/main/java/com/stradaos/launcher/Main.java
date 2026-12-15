@@ -304,6 +304,12 @@ public class Main extends Activity {
                 });
                 mediaWatcher.start();
             } catch (Throwable e) { mediaWatcher = null; }
+            // CR-V: lo que suena en el celular por X-Car cuando su notificación solo trae texto (sin sesión)
+            try {
+                PhoneNotif.listener = new PhoneNotif.Listener() {
+                    public void onPhoneTrack(final NowPlaying.Track t) { h.post(new Runnable() { public void run() { showTrack(t); } }); }
+                };
+            } catch (Throwable ignored) { }
         }
         bt = new BtBridge(this, new BtBridge.Listener() {
             public void onBtState(NowPlaying.Track t) { showTrack(t); }
@@ -3466,11 +3472,14 @@ public class Main extends Activity {
         String cm = prefs.getString("conn_buttons", "both");
         // Carbono: Android Auto y CarPlay van en la barra de arriba (el reproductor y el clima flotan abajo del mapa)
         boolean carbT = premium && (Prem.carb() || Prem.cards() || Prem.cockpit() || Prem.mirage());
-        boolean showAa = !carbT && ("both".equals(cm) || "aa".equals(cm)), showCp = !carbT && ("both".equals(cm) || "cp".equals(cm));
+        // CR-V: barra «¿A dónde vamos? · Casa · Trabajo · Nuevo» abajo del mapa, en el lugar del panel de Android Auto /
+        // CarPlay / clima (Ajustes → Mapa y clima → «Barra de destino»). Se pliega con la misma flechita.
+        final boolean destBar = !faroT && !carbT && prefs.getBoolean("map_dest_bar", true);
+        boolean showAa = !carbT && !destBar && ("both".equals(cm) || "aa".equals(cm)), showCp = !carbT && !destBar && ("both".equals(cm) || "cp".equals(cm));
         int nBtn = (showAa ? 1 : 0) + (showCp ? 1 : 0);
         // Aurora con su cabecera: el clima ya tiene su tarjeta arriba (con «Solo mapa» vuelve al panel)
-        boolean wx = nBtn < 2 && prefs.getBoolean("weather_on", true) && !(premium && !mapOnly);
-        boolean hasPanel = nBtn > 0 || wx;
+        boolean wx = !destBar && nBtn < 2 && prefs.getBoolean("weather_on", true) && !(premium && !mapOnly);
+        boolean hasPanel = nBtn > 0 || wx || destBar;
         final float panelY = hasPanel ? mapH - 96 : mapH, panelW = mapW - 24 - insL - insR;
         final FrameLayout panel = new FrameLayout(this);
         panel.setBackground(round(faroT ? Faro.glass(LIGHT) : (CARD & 0x00FFFFFF) | 0xEB000000, 16));
@@ -3592,6 +3601,7 @@ public class Main extends Activity {
         if (!carbT) aaSubTv = aaBtnTv;
         panelWx = null;
         if (wx) buildPanelWeather(panel, x, nBtn == 0 ? fullW : slotW, nBtn == 0);
+        if (destBar) buildPanelDestBar(panel, panelW);
 
         // Android Auto / CarPlay plegables: una flechita los esconde para ver todo el mapa (Druids07, idea de Andrés).
         // Tocar o deslizar la flechita hacia arriba los muestra; hacia abajo (o deslizar los botones) los esconde.
@@ -3675,6 +3685,40 @@ public class Main extends Activity {
      * Clima en el panel del mapa (2.18, Reinaldo): ícono, temperatura, estado y máx/mín. A todo el ancho (sin botones
      * de conexión) también muestra las próximas horas. Tocarlo abre el detalle.
      */
+    /** CR-V: barra de destino del panel de abajo del mapa (como el boceto): buscador, Casa, Trabajo y «+ Nuevo». */
+    private void buildPanelDestBar(FrameLayout panel, float panelW) {
+        float pad = 12, h = 56, y = (84 - h) / 2f, gap = 8;
+        float fieldW = Math.max(150, (panelW - 2 * pad) * 0.40f);
+        float pillW = (panelW - 2 * pad - fieldW - 3 * gap) / 3f;
+        LinearLayout field = new LinearLayout(this);
+        field.setGravity(Gravity.CENTER_VERTICAL);
+        field.setBackground(round(INNER, h / 2));
+        field.setPadding((int) (16 * s), 0, (int) (12 * s), 0);
+        field.addView(new Faro.Icon(this, Faro.I_SEARCH, MUTED), new LinearLayout.LayoutParams((int) (20 * s), (int) (20 * s)));
+        TextView ft = tv("¿A dónde vamos?", 16, MUTED, false);
+        ft.setSingleLine(true);
+        ft.setPadding((int) (12 * s), 0, 0, 0);
+        field.addView(ft, new LinearLayout.LayoutParams(0, -2, 1));
+        field.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { openDestinationSearch(); } });
+        place(panel, field, pad, y, fieldW, h);
+        String[][] pills = {{"nav_home", "Casa", "\uD83C\uDFE0 "}, {"nav_work", "Trabajo", "\uD83D\uDCBC "}, {null, "Nuevo", "+ "}};
+        float x = pad + fieldW + gap;
+        for (final String[] pl : pills) {
+            TextView b = tv("", 15, pl[0] == null ? RED : TEXT, true);
+            b.setText(pl[2] + I18n.t(pl[1]));
+            b.setSingleLine(true);
+            b.setGravity(Gravity.CENTER);
+            GradientDrawable bg = round(0, 14);
+            bg.setStroke(Math.max(1, (int) (1.5f * s)), pl[0] == null ? RED : 0x40FFFFFF);
+            b.setBackground(bg);
+            b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                if (pl[0] == null) openNavSearch(); else navigateSavedSlot(pl[0], pl[1]);
+            }});
+            place(panel, b, x, y, pillW, h);
+            x += pillW + gap;
+        }
+    }
+
     private void buildPanelWeather(FrameLayout panel, float x, float w, boolean wide) {
         LinearLayout b = new LinearLayout(this);
         b.setGravity(Gravity.CENTER_VERTICAL);
@@ -10186,6 +10230,8 @@ public class Main extends Activity {
         if (notifHint && wantsNotifAccess()) { askNotifAccess(); return; }
         // CR-V «Preferir Spotify»: sin acceso a notificaciones StradaOS no ve a Spotify; se explica antes de nada
         if (preferSpotify() && curTitle == null && curArtist == null && !Modern.notificationAccess(this)) { askNotifAccess(); return; }
+        // CR-V: la tarjeta con lo del celular (X-Car) abre X-Car
+        if (SDK >= 21 && curPkg != null && PhoneNotif.isPhoneApp(this, curPkg) && launchPkg(curPkg)) return;
         // CR-V: la tarjeta vacía o con Spotify abre Spotify
         if (preferSpotify() && installed(NowPlaying.SPOTIFY)
                 && ((curTitle == null && curArtist == null) || NowPlaying.SPOTIFY.equals(curPkg))) { openSpotify(false); return; }
@@ -11511,6 +11557,8 @@ public class Main extends Activity {
                 if (mediaWatcher != null && ("ms".equals(curOrigin) || ("bc".equals(curOrigin) && curPkg != null))) {
                     try { done = mediaWatcher.command(which, curPkg); } catch (Throwable ignored) { }
                 }
+                // CR-V: celular por X-Car con notificación de solo texto: se aprieta el botón de esa notificación
+                if (!done && "xn".equals(curOrigin)) { try { done = PhoneNotif.press(which); } catch (Throwable ignored) { } }
                 // CR-V: Spotify por su aviso (broadcast) sin sesión a la vista: la tecla va directo a Spotify
                 if (!done && "bc".equals(curOrigin) && NowPlaying.SPOTIFY.equals(curPkg)) done = mediaKeyTo(NowPlaying.SPOTIFY, code);
                 // 2.49 r3 (#127): música USB de las FYT (com.syu.music): sus propios comandos
@@ -11524,6 +11572,15 @@ public class Main extends Activity {
     }
 
     // ── CR-V: «Preferir Spotify» (Ajustes → Música) ──
+
+    /** CR-V: 0 la fuente preferida, 1 la otra (celular por X-Car / Spotify de la pantalla), 2 cualquier otra. */
+    private int pkgRank(String pkg) {
+        if (pkg == null || SDK < 21) return 2;
+        boolean ph = PhoneNotif.isPhoneApp(this, pkg), sp = !ph && NowPlaying.SPOTIFY.equals(pkg);
+        if (!ph && !sp) return 2;
+        boolean phoneFirst = !"stereo".equals(prefs.getString("spotify_from", "phone"));
+        return phoneFirst == ph ? 0 : 1;
+    }
 
     private boolean preferSpotify() {
         return SDK >= 21 && prefs != null && prefs.getBoolean("prefer_spotify", false);
@@ -11683,9 +11740,10 @@ public class Main extends Activity {
         // CR-V: el aviso (broadcast) de Spotify repite lo que ya da su sesión multimedia, sin carátula ni controles.
         // Si se aceptaba, la tarjeta pasaba a «bc» y ⏯ ⏭ ya no iban a Spotify. Con la sesión a la vista, se ignora.
         if ("bc".equals(t.origin) && NowPlaying.SPOTIFY.equals(t.pkg) && mediaWatcher != null && mediaWatcher.hasPackage(NowPlaying.SPOTIFY)) return;
-        // CR-V «Preferir Spotify»: mientras Spotify suena en la pantalla, otra fuente no le cambia la tarjeta
-        if (hasContent && !t.clear && !"ms".equals(t.origin) && preferSpotify() && NowPlaying.SPOTIFY.equals(curPkg)
-                && Boolean.TRUE.equals(playingState) && !NowPlaying.SPOTIFY.equals(t.pkg)) return;
+        // CR-V «Preferir Spotify»: mientras suena la fuente preferida (celular por X-Car o Spotify de la pantalla), otra de
+        // menor rango no le cambia la tarjeta (los avisos de MediaWatcher ya vienen elegidos por rango)
+        if (hasContent && !t.clear && !"ms".equals(t.origin) && preferSpotify() && curPkg != null && !curPkg.equals(t.pkg)
+                && Boolean.TRUE.equals(playingState) && pkgRank(curPkg) <= pkgRank(t.pkg)) return;
         // Con Android Auto conectado el celular manda la misma canción también por Bluetooth (AVRCP), a cada segundo
         // y a veces sin título (solo tiempo o estado). Mientras Android Auto sea la fuente, Bluetooth solo aporta
         // tiempo y estado: nunca cambia la etiqueta ni borra la pista. Antes esos avisos sin título ponían
@@ -14710,6 +14768,11 @@ public class Main extends Activity {
         row(w, "Ciudad", "Vacío = automática por GPS", manual.length() > 0 ? manual : (weatherNow != null && weatherNow.city != null ? weatherNow.city + " (GPS)" : "Automática"),
             edit("city_manual", "Ciudad (vacío = automática por GPS)", ""));
         LinearLayout mo = section(body, "Mapa");
+        // CR-V: barra de destino abajo del mapa (en los temas Clásico, Aurora y Cobalto)
+        toggle(mo, "Barra de destino", "Abajo del mapa: «¿A dónde vamos?», Casa, Trabajo y Nuevo. Ocupa el lugar de los botones de Android Auto / CarPlay y del clima del mapa",
+            prefs.getBoolean("map_dest_bar", true), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("map_dest_bar", i == 1).apply(); rebuild(); showSettings(settingsCat);
+            }});
         LinearLayout ml = mo, nv = mo;
         final boolean vid = "both".equals(prefs.getString("center_card", "map"));
         segmented(mo, "En la tarjeta del centro", "Mapa y video: desliza la tarjeta para pasar del mapa a los videos de la memoria y las USB", new String[]{"Mapa", "Mapa y video"}, vid ? 1 : 0,
@@ -15411,6 +15474,14 @@ public class Main extends Activity {
                 renderTrack();
                 showSettings(settingsCat);
             }});
+        // CR-V: qué Spotify va primero: el del celular por X-Car (Android Auto) o el de esta pantalla (respaldo)
+        if (SDK >= 21 && prefs.getBoolean("prefer_spotify", false))
+            segmented(ma, "Spotify de", "Celular: la sesión que suena en tu celular por X-Car / Android Auto; el Spotify de esta pantalla queda de respaldo",
+                new String[]{"Celular (X-Car)", "Esta pantalla"}, "stereo".equals(prefs.getString("spotify_from", "phone")) ? 1 : 0, new IntCb() { public void on(int i) {
+                    prefs.edit().putString("spotify_from", i == 1 ? "stereo" : "phone").apply();
+                    if (mediaWatcher != null) try { mediaWatcher.start(); } catch (Throwable ignored) { }
+                    showSettings(settingsCat);
+                }});
         LinearLayout c = section(body, "Pista en reproducción");
         // Play pide que la accesibilidad sea solo para personas con discapacidad: en esa versión no va (manifiesto de Play)
         if (!Canal.PLAY) row(c, "Carátula de Android Auto", "Lee la notificación de Open Headunit (accesibilidad)", NotifArt.running ? "Activada" : "Desactivada",

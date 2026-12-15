@@ -27,14 +27,16 @@ public class MediaListener extends NotificationListenerService {
         try {
             Projection.clear();
             StatusBarNotification[] a = getActiveNotifications();
-            if (a != null) for (StatusBarNotification n : a) note(n);
+            if (a != null) for (StatusBarNotification n : a) { note(n); if (android.os.Build.VERSION.SDK_INT >= 21) try { PhoneNotif.posted(this, n); } catch (Throwable ignored) { } }
         } catch (Throwable ignored) { }
     }
     @Override public void onListenerDisconnected() { connected = false; Projection.clear(); }
     @Override public void onNotificationPosted(StatusBarNotification sbn) {
         try { note(sbn); } catch (Throwable ignored) { }
+        if (android.os.Build.VERSION.SDK_INT >= 21) try { PhoneNotif.posted(this, sbn); } catch (Throwable ignored) { }   // CR-V: lo que suena en el celular por X-Car
     }
     @Override public void onNotificationRemoved(StatusBarNotification sbn) {
+        if (android.os.Build.VERSION.SDK_INT >= 21) try { PhoneNotif.removed(this, sbn.getPackageName()); } catch (Throwable ignored) { }
         try {
             String p = sbn.getPackageName();
             if (isMedia(sbn)) {

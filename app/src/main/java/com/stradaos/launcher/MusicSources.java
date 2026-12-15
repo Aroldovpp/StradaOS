@@ -134,9 +134,17 @@ final class MusicSources {
         else sb.append(NowPlaying.avrcpCount).append(", ").append(I18n.t("el último hace {} s").replace("{}", String.valueOf((SystemClock.elapsedRealtime() - NowPlaying.avrcpAt) / 1000)))
             .append(": ").append(NowPlaying.avrcpLast);
 
-        sb.append("\n\n3) X-Car");
+        sb.append("\n\n3) ").append(I18n.t("X-Car (Android Auto del celular)"));
         if (xcar.isEmpty()) sb.append("\n  ").append(I18n.t("X-Car no publica una sesión multimedia"));
         for (Src s : xcar) line(sb, s);
+        String pn = PhoneNotif.describe();
+        sb.append("\n  ").append(I18n.t("Notificación del celular (X-Car / Android Auto)")).append(": ").append(pn != null ? pn : I18n.t("ninguna"));
+        boolean xSession = !xcar.isEmpty() || PhoneNotif.token != null;
+        boolean xTitle = PhoneNotif.title != null;
+        for (Src s : xcar) if (s.title) xTitle = true;
+        sb.append("\n  → ").append(I18n.t(xSession ? "Resultado: StradaOS usa la sesión del celular (canción, carátula, tiempo y botones)."
+            : xTitle ? "Resultado: solo el título. La tarjeta lo muestra con carátula vacía y sus botones aprietan los de la notificación."
+            : "Resultado: X-Car no comparte nada que StradaOS pueda leer."));
         List<String> xNotif = new ArrayList<String>();
         synchronized (Projection.mediaApps) {
             for (String p : Projection.mediaApps) if (isXcar(p, label(c, p))) xNotif.add(p);

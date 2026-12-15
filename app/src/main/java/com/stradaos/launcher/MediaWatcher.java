@@ -46,7 +46,7 @@ public class MediaWatcher {
             }
             msm.removeOnActiveSessionsChangedListener(sessions);
             msm.addOnActiveSessionsChangedListener(sessions, cn);
-            pick(msm.getActiveSessions(cn));
+            pick(withPhone(msm.getActiveSessions(cn)));
             return true;
         } catch (Throwable e) {
             return false;   // sin "Acceso a notificaciones"
@@ -71,6 +71,45 @@ public class MediaWatcher {
     private boolean preferSpotify() {
         try { return ctx.getSharedPreferences("launcher", 0).getBoolean("prefer_spotify", false); }
         catch (Throwable e) { return false; }
+    }
+
+    /** CR-V: «Spotify de»: true = el celular por X-Car primero (de fábrica), false = el Spotify de esta pantalla primero. */
+    private boolean phoneFirst() {
+        try { return !"stereo".equals(ctx.getSharedPreferences("launcher", 0).getString("spotify_from", "phone")); }
+        catch (Throwable e) { return true; }
+    }
+
+    /** CR-V: sesión del celular (X-Car / Android Auto), por la app o por el token de su notificación. */
+    private boolean isPhone(MediaController m) {
+        if (m == null) return false;
+        try {
+            if (PhoneNotif.token != null && PhoneNotif.token.equals(m.getSessionToken())) return true;
+            return PhoneNotif.isPhoneApp(ctx, m.getPackageName());
+        } catch (Throwable e) { return false; }
+    }
+
+    /** CR-V: 0 = la preferida, 1 = la otra (celular o Spotify de la pantalla), 2 = cualquier otra app. */
+    private int rank(MediaController m) {
+        if (m == null) return 3;
+        boolean ph = isPhone(m), sp = !ph && isSpotify(m);
+        if (!ph && !sp) return 2;
+        return phoneFirst() == ph ? 0 : 1;
+    }
+
+    /** CR-V: la sesión del celular que trae la notificación de X-Car, aunque Android no la cuente como activa. */
+    private MediaController phoneCtl;
+
+    private List<MediaController> withPhone(List<MediaController> list) {
+        List<MediaController> out = new ArrayList<MediaController>();
+        if (list != null) out.addAll(list);
+        android.media.session.MediaSession.Token tk = PhoneNotif.token;
+        if (tk == null) { phoneCtl = null; return out; }
+        for (MediaController m : out) try { if (tk.equals(m.getSessionToken())) return out; } catch (Throwable ignored) { }
+        try {
+            if (phoneCtl == null || !tk.equals(phoneCtl.getSessionToken())) phoneCtl = new MediaController(ctx, tk);
+            out.add(phoneCtl);
+        } catch (Throwable e) { phoneCtl = null; }
+        return out;
     }
 
     private static boolean isSpotify(MediaController m) {
@@ -98,10 +137,12 @@ public class MediaWatcher {
             MediaController.Callback c = new MediaController.Callback() {
                 public void onPlaybackStateChanged(PlaybackState st) {
                     if (st == null || st.getState() != PlaybackState.STATE_PLAYING || same(current, m)) return;
-                    // CR-V «Preferir Spotify»: si Spotify suena, nadie se la quita; si Spotify empieza a sonar, pasa a ella
+                    // CR-V «Preferir Spotify»: la preferida (celular por X-Car o Spotify de la pantalla) no se la quita una
+                    // de menor rango; si una de las dos empieza a sonar y la que se muestra no es mejor, pasa a ella
                     if (preferSpotify()) {
-                        if (isSpotify(current) && playing(current)) return;
-                        if (isSpotify(m)) { switchTo(m); return; }
+                        int rm = rank(m);
+                        if (playing(current) && rank(current) <= rm) return;
+                        if (rm < 2) { switchTo(m); return; }
                     }
                     // otra app empezó a sonar y la que se muestra no: pasar a la que suena
                     if (current == null || !playing(current)) switchTo(m);
@@ -125,7 +166,7 @@ public class MediaWatcher {
     }
 
     private final MediaSessionManager.OnActiveSessionsChangedListener sessions = new MediaSessionManager.OnActiveSessionsChangedListener() {
-        public void onActiveSessionsChanged(List<MediaController> list) { pick(list); }
+        public void onActiveSessionsChanged(List<MediaController> list) { pick(withPhone(list)); }
     };
 
     private void pick(List<MediaController> list) {
@@ -133,14 +174,20 @@ public class MediaWatcher {
         MediaController best = null;
         if (list != null) {
             // CR-V «Preferir Spotify»: su sesión manda mientras exista, salvo que esté en pausa y otra app esté sonando
+            // CR-V: con «Spotify de: celular», la sesión del celular (X-Car) va antes que el Spotify de la pantalla, que
+            // queda de respaldo; con «esta pantalla», al revés
             if (preferSpotify()) {
-                MediaController sp = null;
+                MediaController first = null, second = null;
                 boolean otherPlaying = false;
                 for (MediaController m : list) {
-                    if (isSpotify(m)) { if (sp == null) sp = m; }
+                    int r = rank(m);
+                    if (r == 0) { if (first == null || (!playing(first) && playing(m))) first = m; }
+                    else if (r == 1) { if (second == null || (!playing(second) && playing(m))) second = m; }
                     else if (playing(m)) otherPlaying = true;
                 }
-                if (sp != null && (playing(sp) || !otherPlaying)) best = sp;
+                if (first != null && playing(first)) best = first;
+                else if (second != null && playing(second)) best = second;
+                else if (!otherPlaying) best = first != null ? first : second;
             }
             if (best == null) for (MediaController m : list) if (playing(m)) { best = m; break; }
             // nada suena: se mantiene la que se mostraba si sigue activa

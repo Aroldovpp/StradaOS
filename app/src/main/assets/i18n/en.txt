@@ -2437,3 +2437,15 @@ No se pudo abrir la app de navegación	Couldn't open the navigation app
 Sin internet	No internet
 Para buscar un lugar, la navegación de StradaOS necesita internet (por ejemplo el hotspot del celular) o un mapa sin conexión descargado. Descarga el mapa de tu estado en Ajustes → Mapa y clima → Mapa sin conexión.	To search for a place, StradaOS navigation needs internet (for example your phone's hotspot) or a downloaded offline map. Download your state's map in Settings → Map & weather → Offline map.
 automática de la versión de prueba	automatic, from the test version
+X-Car (Android Auto del celular)	X-Car (Android Auto from the phone)
+Notificación del celular (X-Car / Android Auto)	Phone notification (X-Car / Android Auto)
+Resultado: StradaOS usa la sesión del celular (canción, carátula, tiempo y botones).	Result: StradaOS uses the phone's session (song, cover, progress and buttons).
+Resultado: solo el título. La tarjeta lo muestra con carátula vacía y sus botones aprietan los de la notificación.	Result: title only. The card shows it with placeholder art, and its buttons press the notification's buttons.
+Resultado: X-Car no comparte nada que StradaOS pueda leer.	Result: X-Car shares nothing StradaOS can read.
+Spotify de	Spotify from
+Celular: la sesión que suena en tu celular por X-Car / Android Auto; el Spotify de esta pantalla queda de respaldo	Phone: the session playing on your phone through X-Car / Android Auto; Spotify on this screen is the fallback
+Celular (X-Car)	Phone (X-Car)
+Esta pantalla	This screen
+Barra de destino	Destination bar
+Abajo del mapa: «¿A dónde vamos?», Casa, Trabajo y Nuevo. Ocupa el lugar de los botones de Android Auto / CarPlay y del clima del mapa	Below the map: “Where to?”, Home, Work and New. It takes the place of the map's Android Auto / CarPlay buttons and weather
+Nuevo	New
