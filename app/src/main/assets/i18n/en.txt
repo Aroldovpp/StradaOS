@@ -2379,3 +2379,61 @@ Quedan {} min de prueba · Comprar	{} min of trial left · Buy
 Prueba: el código no coincide	Test: the code doesn't match
 Ver el anuncio en esta pantalla	Watch the ad on this screen
 No se pudo abrir el navegador de esta pantalla.	Couldn't open this screen's browser.
+# CR-V: Spotify en la tarjeta, fuentes de música, Android Auto y «Buscar destino»
+Preferir Spotify	Prefer Spotify
+La tarjeta usa la sesión de Spotify de esta pantalla cuando existe (salvo que esté en pausa y otra app suene). Si Spotify está cerrada, la tarjeta lo dice y un toque o ▶ la abre	The card uses Spotify's session on this screen whenever it exists (unless Spotify is paused and another app is playing). If Spotify is closed, the card says so and a tap or ▶ opens it
+Spotify: falta un permiso	Spotify: a permission is missing
+Toca para activar «Acceso a notificaciones»	Tap to turn on “Notification access”
+Spotify está cerrada	Spotify is closed
+Toca o pulsa ▶ para abrir Spotify	Tap or press ▶ to open Spotify
+Spotify no está instalada	Spotify isn't installed
+Probar las fuentes de música	Check music sources
+Con la música sonando: dice si Spotify, el Bluetooth del celular y X-Car le dan a StradaOS la canción, la carátula y los controles	With music playing: shows whether Spotify, your phone's Bluetooth and X-Car give StradaOS the song, the cover and the controls
+Fuentes de música	Music sources
+Repetir	Run again
+Se guardó en	Saved to
+cargando	loading
+detenida	stopped
+Canción	Song
+no la manda	not sent
+Carátula	Cover
+Controles	Controls
+Acceso a notificaciones	Notification access
+lector conectado	listener connected
+Sin ese permiso StradaOS no ve ninguna app: ni Spotify, ni Bluetooth, ni X-Car. Actívalo en Ajustes → Música → «Música de cualquier app». En Android 13 o más nuevo, si sale «Ajuste restringido», ve a Ajustes de Android → Apps → StradaOS → ⋮ → «Permitir ajustes restringidos» y vuelve a intentarlo.	Without that permission StradaOS can't see any app: not Spotify, not Bluetooth, not X-Car. Turn it on in Settings → Music → “Music from any app”. On Android 13 or newer, if you see “Restricted setting”, go to Android Settings → Apps → StradaOS → ⋮ → “Allow restricted settings” and try again.
+No se pudo leer las sesiones	Couldn't read the media sessions
+Spotify en esta pantalla	Spotify on this screen
+Sin sesión: Spotify está cerrada o todavía no publica nada	No session: Spotify is closed or hasn't published anything yet
+Celular por Bluetooth	Phone over Bluetooth
+Ninguna sesión de Bluetooth en la pantalla	No Bluetooth session on this screen
+Avisos AVRCP del sistema	System AVRCP broadcasts
+el último hace {} s	the last one {} s ago
+X-Car no publica una sesión multimedia	X-Car doesn't publish a media session
+Tiene notificación multimedia, pero sin sesión: StradaOS no puede leer la canción ni mandarle botones	It has a media notification but no session: StradaOS can't read the song or send it buttons
+Otras apps con sesión	Other apps with a session
+Notificación multimedia sin sesión	Media notification without a session
+Cómo leerlo: haz la prueba con la música sonando desde esa fuente. «Canción: no la manda» o ninguna sesión = esa fuente no le da los datos a StradaOS, aunque se oiga por los parlantes.	How to read this: run it while music plays from that source. “Song: not sent” or no session means that source doesn't give StradaOS the details, even if you hear it through the speakers.
+No abrir Android Auto solo	Don't open Android Auto by itself
+Ahora StradaOS abre {} al encender («Abrir una app al encender»). Actívalo para que solo se abra con el botón	Right now StradaOS opens {} at startup (“Open an app at startup”). Turn this on so it only opens with the button
+StradaOS solo abre Android Auto cuando tocas su botón. Esto evita que lo abra al encender aunque lo elijas en «Abrir una app al encender»	StradaOS only opens Android Auto when you tap its button. This also stops it at startup, even if you pick it in “Open an app at startup”
+¿Quién abre Android Auto?	Who opens Android Auto?
+Si se abre solo al conectar el celular, lo hace X-Car o la pantalla, no StradaOS	If it opens by itself when the phone connects, X-Car or the stereo does it, not StradaOS
+StradaOS: «Abrir una app al encender» tiene {}, pero «No abrir Android Auto solo» lo bloquea.	StradaOS: “Open an app at startup” is set to {}, but “Don't open Android Auto by itself” blocks it.
+StradaOS: SÍ lo abre al encender, porque {} está en «Abrir una app al encender» (Ajustes → Sistema → Al encender). Quítalo de ahí o activa «No abrir Android Auto solo».	StradaOS: YES, it opens it at startup, because {} is set in “Open an app at startup” (Settings → System → At startup). Remove it there or turn on “Don't open Android Auto by itself”.
+StradaOS: no abre Android Auto por su cuenta. Solo lo abre al tocar el botón de Android Auto.	StradaOS: doesn't open Android Auto on its own. It only opens it when you tap the Android Auto button.
+X-Car (el Android Auto de la pantalla) y el sistema de la pantalla sí pueden abrirse solos al conectar el celular por USB o por Wi-Fi. Eso es de ellos: StradaOS no puede impedirlo. Busca una opción como «Conexión automática» o «Abrir al conectar» dentro de X-Car o en los ajustes de fábrica de la pantalla (Ajustes del carro / Ajustes de fábrica). En el celular también puedes desactivar el inicio automático de Android Auto en: Ajustes → Dispositivos conectados → Android Auto → «Iniciar Android Auto automáticamente».	X-Car (the stereo's built-in Android Auto) and the stereo's own system can open by themselves when the phone connects over USB or Wi-Fi. That's their behavior: StradaOS can't stop it. Look for an option like “Auto connect” or “Open on connect” inside X-Car or in the stereo's factory settings (Car settings / Factory settings). On the phone you can also turn off Android Auto's automatic start in: Settings → Connected devices → Android Auto → “Start Android Auto automatically”.
+Buscar destino	Search destination
+Navegar con	Navigate with
+Google Maps busca el lugar y da las indicaciones en su app (necesita internet). No se ven en el mapa de StradaOS.	Google Maps searches for the place and gives directions in its own app (needs internet). They don't show on the StradaOS map.
+Waze busca el lugar y da las indicaciones en su app (necesita internet). Si Waze muestra varios resultados, toca el correcto. No se ven en el mapa de StradaOS.	Waze searches for the place and gives directions in its own app (needs internet). If Waze shows several results, tap the right one. They don't show on the StradaOS map.
+La navegación de StradaOS necesita el mapa en vivo: actívalo en Ajustes → Mapa y clima.	StradaOS navigation needs the live map: turn it on in Settings → Map & weather.
+Todavía no hay señal GPS: la ruta empieza cuando la haya.	No GPS signal yet: the route starts once there is one.
+Las indicaciones salen en el mapa de StradaOS, con voz. Buscar y calcular la ruta usa internet.	Directions show on the StradaOS map, with voice. Searching and calculating the route use internet.
+Sin internet: busca en el mapa sin conexión que descargaste y la ruta es aproximada.	No internet: it searches the offline map you downloaded and the route is approximate.
+Sin internet y sin mapa descargado no se puede buscar. Activa el hotspot del celular o descarga el mapa de tu estado en Ajustes → Mapa y clima → Mapa sin conexión.	With no internet and no downloaded map it can't search. Turn on your phone's hotspot or download your state's map in Settings → Map & weather → Offline map.
+Ir	Go
+Casa, favoritos…	Home, favorites…
+No se pudo abrir la app de navegación	Couldn't open the navigation app
+Sin internet	No internet
+Para buscar un lugar, la navegación de StradaOS necesita internet (por ejemplo el hotspot del celular) o un mapa sin conexión descargado. Descarga el mapa de tu estado en Ajustes → Mapa y clima → Mapa sin conexión.	To search for a place, StradaOS navigation needs internet (for example your phone's hotspot) or a downloaded offline map. Download your state's map in Settings → Map & weather → Offline map.
+automática de la versión de prueba	automatic, from the test version

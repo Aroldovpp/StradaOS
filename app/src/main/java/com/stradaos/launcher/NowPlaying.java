@@ -28,7 +28,11 @@ public class NowPlaying {
         public boolean clear;            // no hay nada sonando
         public String origin = "bc";     // rcc = control remoto del sistema, bt = Bluetooth, unit = apps del equipo, bc = reproductores
         public boolean polled;           // leído al servicio Bluetooth (no aviso del celular): su play/pausa es local, no del A2DP real
+        public String pkg;               // CR-V: app que manda la pista (sesión multimedia o aviso), para dirigirle los botones
     }
+
+    /** CR-V: paquete de Spotify (sesión multimedia y avisos «com.spotify.music.*»). */
+    static final String SPOTIFY = "com.spotify.music";
 
     public interface Listener { void onTrack(Track t); }
 
@@ -214,6 +218,7 @@ public class NowPlaying {
                 if (t.durationMs > 0 && t.durationMs < 36000) t.durationMs *= 1000; // venía en segundos
                 if (t.positionMs > 0 && t.durationMs > 0 && t.positionMs < 36000 && t.durationMs >= 36000 && t.positionMs * 1000 <= t.durationMs) t.positionMs *= 1000;
                 t.source = sourceFromAction(a);
+                if (a != null && a.startsWith(SPOTIFY + ".")) t.pkg = SPOTIFY;
                 if (t.title == null && t.artist == null && t.playing == null) return;
                 emit(t);
             } catch (Throwable ignored) { }

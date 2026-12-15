@@ -184,6 +184,8 @@ public class Main extends Activity {
     private long btPosMs = -1, btPosAt;
     private boolean posKnown;
     private String curOrigin;
+    /** CR-V: app que manda la pista que se muestra (sesión multimedia o aviso): ahí van ⏮ ⏯ ⏭. */
+    private String curPkg;
     private long otherAt;
     static int btSameSkips;   // Diagnóstico del reproductor   // 2.50 (#103): última pista aceptada de una fuente que no es Bluetooth
     private BtBridge bt;
@@ -3393,16 +3395,17 @@ public class Main extends Activity {
         ImageView goIc = icon("navigation", 16);
         goIc.setColorFilter(RED);
         goBtn.addView(goIc, new LinearLayout.LayoutParams((int) (16 * s), (int) (16 * s)));
-        TextView goTv = tv("Ir a…", 13, TEXT, true);
+        TextView goTv = tv("Buscar destino", 13, TEXT, true);   // CR-V: antes «Ir a…»
         goTv.setPadding((int) (6 * s), 0, 0, 0);
         goBtn.addView(goTv);
         LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(-2, -2);
         glp.leftMargin = (int) (8 * s);
         topRow.addView(goBtn, glp);
         goBtn.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { openNavSearch(); }
+            public void onClick(View v) { openDestinationSearch(); }
         });
-        if (!prefs.getBoolean("map_live", true) || !"internal".equals(prefs.getString("nav_app", null))) goBtn.setVisibility(View.GONE);
+        // CR-V: siempre a la vista con el mapa en vivo (antes solo con la navegación de StradaOS elegida)
+        if (!prefs.getBoolean("map_live", true)) goBtn.setVisibility(View.GONE);
         navSearchBtn = goBtn;
         mapTagBox = topRow;
         // Mirage Glass: la ventana es angosta; arriba solo «Ir a…» (con la navegación integrada) y sin la etiqueta del GPS
@@ -5655,8 +5658,7 @@ public class Main extends Activity {
         float pw = Math.min(250, Math.max(140, mapW - 12 - 12 - 40 - 12));
         place(box, pill, 12, 12, pw, 40);
         pill.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            if (liveMap == null || !liveMap.hasFix()) { fixGps(); return; }
-            if ("internal".equals(prefs.getString("nav_app", null))) openNavSearch(); else openNavApp();
+            mapSearchTap();   // CR-V: «Buscar destino»
         }});
         pill.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { pickFor("nav_app", "Navegación"); return true; } });
         // centrar + acercar / alejar
@@ -5698,7 +5700,7 @@ public class Main extends Activity {
             faroPillTv.setTextColor(MUTED);
             faroPillIc.set(Faro.I_LOCATE);
         } else {
-            faroPillTv.setText(I18n.t("internal".equals(prefs.getString("nav_app", null)) ? "Ir a…" : "Navegar"));
+            faroPillTv.setText(I18n.t("Buscar destino"));   // CR-V: antes «Ir a…» o «Navegar»
             faroPillTv.setTextColor(Prem.cards() || Prem.cockpit() ? MUTED : TEXT);   // Premium Cards: la ciudad arriba, esto debajo
             faroPillIc.set(Faro.I_SEARCH);
         }
@@ -6035,8 +6037,7 @@ public class Main extends Activity {
         place(box, blk, 12, 12, bw, 52);
         if (!cdRight) cdMapShift.add(blk);
         blk.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            if (liveMap == null || !liveMap.hasFix()) { fixGps(); return; }
-            if ("internal".equals(prefs.getString("nav_app", null))) openNavSearch(); else openNavApp();
+            mapSearchTap();   // CR-V: «Buscar destino»
         }});
         blk.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { pickFor("nav_app", "Navegación"); return true; } });
         int btnBg = LIGHT ? 0xF2FFFFFF : 0xEB1C1D21;
@@ -7927,8 +7928,7 @@ public class Main extends Activity {
         float bw = Math.max(170, Math.min(300, mapW - 2 * mapH * 0.62f));
         place(box, blk, (mapW - bw) / 2, 12, bw, 48);
         blk.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-            if (liveMap == null || !liveMap.hasFix()) { fixGps(); return; }
-            if ("internal".equals(prefs.getString("nav_app", null))) openNavSearch(); else openNavApp();
+            mapSearchTap();   // CR-V: «Buscar destino»
         }});
         blk.setOnLongClickListener(new View.OnLongClickListener() { public boolean onLongClick(View v) { pickFor("nav_app", "Navegación"); return true; } });
         int btnBg = LIGHT ? 0xF2FFFFFF : 0xEB1B1C22;
@@ -10184,6 +10184,11 @@ public class Main extends Activity {
 
     private void openMusicApp() {
         if (notifHint && wantsNotifAccess()) { askNotifAccess(); return; }
+        // CR-V «Preferir Spotify»: sin acceso a notificaciones StradaOS no ve a Spotify; se explica antes de nada
+        if (preferSpotify() && curTitle == null && curArtist == null && !Modern.notificationAccess(this)) { askNotifAccess(); return; }
+        // CR-V: la tarjeta vacía o con Spotify abre Spotify
+        if (preferSpotify() && installed(NowPlaying.SPOTIFY)
+                && ((curTitle == null && curArtist == null) || NowPlaying.SPOTIFY.equals(curPkg))) { openSpotify(false); return; }
         if (launchSaved("music_app")) return;
         if ("Android Auto".equals(curSource) && launchPkg(PKG_HUR)) return;
         if ("Bluetooth".equals(curSource)) { ComponentName cn = btMusicApp(); if (cn != null && launchComponent(cn)) return; }
@@ -10215,6 +10220,169 @@ public class Main extends Activity {
 
     private void openNavSearch() {
         openNavSearch(false);
+    }
+
+    // ───────────────────────── CR-V: «Buscar destino» ─────────────────────────
+    // Botón del mapa del inicio: escribir un lugar o una dirección y elegir con qué navegar: la navegación de StradaOS
+    // (la de «Ir a…», con su búsqueda y sus rutas), Google Maps o Waze (se abren con el destino ya puesto).
+
+    static final String PKG_GMAPS = "com.google.android.apps.maps", PKG_WAZE = "com.waze";
+
+    /** Con qué se navega: «internal», «gmaps» o «waze» (lo último elegido; si no, según la app de navegación). */
+    private String destTarget() {
+        String t = prefs.getString("dest_app", null);
+        if (t == null) {
+            String nav = pkgOf(prefs.getString("nav_app", null));
+            t = PKG_WAZE.equals(nav) ? "waze" : PKG_GMAPS.equals(nav) ? "gmaps" : "internal";
+        }
+        if ("gmaps".equals(t) && !installed(PKG_GMAPS)) t = "internal";
+        if ("waze".equals(t) && !installed(PKG_WAZE)) t = "internal";
+        if ("internal".equals(t) && !prefs.getBoolean("map_live", true))
+            t = installed(PKG_GMAPS) ? "gmaps" : installed(PKG_WAZE) ? "waze" : "internal";
+        return t;
+    }
+
+    /** Lo que hace falta para buscar y navegar con esa opción, en una línea clara. */
+    private String destNote(String target) {
+        if ("gmaps".equals(target)) return I18n.t("Google Maps busca el lugar y da las indicaciones en su app (necesita internet). No se ven en el mapa de StradaOS.");
+        if ("waze".equals(target)) return I18n.t("Waze busca el lugar y da las indicaciones en su app (necesita internet). Si Waze muestra varios resultados, toca el correcto. No se ven en el mapa de StradaOS.");
+        if (!prefs.getBoolean("map_live", true)) return I18n.t("La navegación de StradaOS necesita el mapa en vivo: actívalo en Ajustes → Mapa y clima.");
+        boolean net = Nav.hasNetwork(this), file = LiveMapView.fileMap != null;
+        String gps = Double.isNaN(wLat) || Double.isNaN(wLon) ? " " + I18n.t("Todavía no hay señal GPS: la ruta empieza cuando la haya.") : "";
+        if (net) return I18n.t("Las indicaciones salen en el mapa de StradaOS, con voz. Buscar y calcular la ruta usa internet.") + gps;
+        if (file) return I18n.t("Sin internet: busca en el mapa sin conexión que descargaste y la ruta es aproximada.") + gps;
+        return I18n.t("Sin internet y sin mapa descargado no se puede buscar. Activa el hotspot del celular o descarga el mapa de tu estado en Ajustes → Mapa y clima → Mapa sin conexión.");
+    }
+
+    /** CR-V: buscador del mapa de los temas Faro, Carbono, Cards y Cockpit. Sin permiso o con la ubicación apagada, primero eso. */
+    private void mapSearchTap() {
+        int gs = gpsState();
+        if ((liveMap == null || !liveMap.hasFix()) && (gs == 1 || gs == 2)) { fixGps(); return; }
+        openDestinationSearch();
+    }
+
+    private void openDestinationSearch() {
+        final String[] target = {destTarget()};
+        LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        int pad = (int) (20 * s);
+        wrap.setPadding(pad, pad / 2, pad, 0);
+        final android.widget.EditText et = field();
+        et.setSingleLine(true);
+        et.setHint(I18n.t("Escribe una dirección o lugar"));
+        et.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_GO);
+        wrap.addView(et, new LinearLayout.LayoutParams(-1, -2));
+
+        TextView with = tv("Navegar con", 12, MUTED, true);
+        with.setPadding(0, (int) (12 * s), 0, (int) (6 * s));
+        wrap.addView(with);
+        final List<String> keys = new ArrayList<String>();
+        final List<String> names = new ArrayList<String>();
+        if (prefs.getBoolean("map_live", true)) { keys.add("internal"); names.add("StradaOS"); }
+        if (installed(PKG_GMAPS)) { keys.add("gmaps"); names.add("Google Maps"); }
+        if (installed(PKG_WAZE)) { keys.add("waze"); names.add("Waze"); }
+        if (keys.isEmpty()) { keys.add("internal"); names.add("StradaOS"); }
+        if (!keys.contains(target[0])) target[0] = keys.get(0);
+        LinearLayout pills = new LinearLayout(this);
+        pills.setOrientation(LinearLayout.HORIZONTAL);
+        final List<TextView> pillViews = new ArrayList<TextView>();
+        final TextView note = tv("", 12, SOFT, false);
+        note.setSingleLine(false);
+        note.setPadding(0, (int) (10 * s), 0, (int) (4 * s));
+        final Runnable paint = new Runnable() { public void run() {
+            for (int i = 0; i < pillViews.size(); i++) {
+                boolean on = keys.get(i).equals(target[0]);
+                pillViews.get(i).setBackground(round(on ? RED : INNER, 10));
+                pillViews.get(i).setTextColor(on ? Color.WHITE : TEXT);
+            }
+            note.setText(destNote(target[0]));
+        }};
+        for (int i = 0; i < keys.size(); i++) {
+            final String k = keys.get(i);
+            TextView p = tv(names.get(i), 13, TEXT, true);
+            p.setGravity(Gravity.CENTER);
+            p.setPadding((int) (6 * s), (int) (9 * s), (int) (6 * s), (int) (9 * s));
+            p.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                target[0] = k;
+                prefs.edit().putString("dest_app", k).apply();
+                paint.run();
+            }});
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (i + 1 < keys.size()) lp.rightMargin = (int) (6 * s);
+            pills.addView(p, lp);
+            pillViews.add(p);
+        }
+        wrap.addView(pills, new LinearLayout.LayoutParams(-1, -2));
+        wrap.addView(note, new LinearLayout.LayoutParams(-1, -2));
+        paint.run();
+
+        final android.app.AlertDialog[] dref = new android.app.AlertDialog[1];
+        et.setOnEditorActionListener(new TextView.OnEditorActionListener() {
+            public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
+                if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_GO || actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+                        || (event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER && event.getAction() == KeyEvent.ACTION_DOWN)) {
+                    if (dref[0] != null) try { dref[0].dismiss(); } catch (Throwable ignored) { }
+                    goToDestination(et.getText().toString(), target[0]);
+                    return true;
+                }
+                return false;
+            }
+        });
+        TB b = new TB(this, dlg()).wide()
+            .setTitle("Buscar destino")
+            .setView(wrap)
+            .setPositiveButton("Ir", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { goToDestination(et.getText().toString(), target[0]); }
+            })
+            .setNegativeButton("Cancelar", null);
+        // Casa, Trabajo, favoritos, recientes y categorías: la pantalla completa de «Ir a…» de StradaOS
+        if (prefs.getBoolean("map_live", true))
+            b.setNeutralButton("Casa, favoritos…", new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { openNavSearch(); }
+            });
+        dref[0] = b.show();
+    }
+
+    private void goToDestination(String query, String target) {
+        final String q = query == null ? "" : query.trim();
+        if (q.length() == 0) { toast("Escribe una dirección o lugar"); return; }
+        if ("gmaps".equals(target) || "waze".equals(target)) {
+            if (openDestinationIn(target, q)) return;
+            toast("No se pudo abrir la app de navegación");
+            return;
+        }
+        if (!prefs.getBoolean("map_live", true)) { toast("Activa el mapa en vivo en Ajustes → Mapa y clima"); return; }
+        if (!Nav.hasNetwork(this) && LiveMapView.fileMap == null) {
+            new TB(this, dlg())
+                .setTitle("Sin internet")
+                .setMessage("Para buscar un lugar, la navegación de StradaOS necesita internet (por ejemplo el hotspot del celular) o un mapa sin conexión descargado. Descarga el mapa de tu estado en Ajustes → Mapa y clima → Mapa sin conexión.")
+                .setPositiveButton("OK", null)
+                .show();
+            return;
+        }
+        searchNav(q, false, false);   // la de siempre: resultados → toca uno → ruta en el mapa
+    }
+
+    /** Google Maps o Waze con el destino puesto. Devuelve false si no se pudo abrir. */
+    private boolean openDestinationIn(String target, String q) {
+        String enc = Uri.encode(q);
+        if ("gmaps".equals(target)) {
+            // navegación directa al lugar; si esa versión no la acepta, la búsqueda en el mapa
+            for (String u : new String[]{"google.navigation:q=" + enc, "geo:0,0?q=" + enc}) {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(PKG_GMAPS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return true;
+                } catch (Throwable ignored) { }
+            }
+            return false;
+        }
+        for (String u : new String[]{"https://waze.com/ul?q=" + enc + "&navigate=yes", "waze://?q=" + enc + "&navigate=yes"}) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u)).setPackage(PKG_WAZE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return true;
+            } catch (Throwable ignored) { }
+        }
+        return false;
     }
 
     private void openNavSearch(final boolean insertActive) {
@@ -11334,9 +11502,17 @@ public class Main extends Activity {
                 int which = code == KeyEvent.KEYCODE_MEDIA_NEXT ? 1 : code == KeyEvent.KEYCODE_MEDIA_PREVIOUS ? -1 : 0;
                 boolean done = false;
 
-                if (mediaWatcher != null && "ms".equals(curOrigin)) {
-                    try { done = mediaWatcher.command(which); } catch (Throwable ignored) { }
+                // CR-V «Preferir Spotify»: tarjeta vacía y Spotify cerrada → ▶ abre Spotify y le pide sonar
+                if (which == 0 && curTitle == null && curArtist == null && spotifyClosed()) {
+                    openSpotify(true);
+                    return;
                 }
+                // CR-V: a la sesión de la app que muestra la tarjeta (antes, a la que eligiera el lector de sesiones)
+                if (mediaWatcher != null && ("ms".equals(curOrigin) || ("bc".equals(curOrigin) && curPkg != null))) {
+                    try { done = mediaWatcher.command(which, curPkg); } catch (Throwable ignored) { }
+                }
+                // CR-V: Spotify por su aviso (broadcast) sin sesión a la vista: la tecla va directo a Spotify
+                if (!done && "bc".equals(curOrigin) && NowPlaying.SPOTIFY.equals(curPkg)) done = mediaKeyTo(NowPlaying.SPOTIFY, code);
                 // 2.49 r3 (#127): música USB de las FYT (com.syu.music): sus propios comandos
                 if (!done && "unit".equals(curOrigin) && NowPlaying.fytMusicAt > 0
                         && SystemClock.elapsedRealtime() - NowPlaying.fytMusicAt < 60000) done = fytMusicCommand(which);
@@ -11345,6 +11521,43 @@ public class Main extends Activity {
                 h.postDelayed(new Runnable() { public void run() { updatePlayIcon(); } }, 600);
             }
         };
+    }
+
+    // ── CR-V: «Preferir Spotify» (Ajustes → Música) ──
+
+    private boolean preferSpotify() {
+        return SDK >= 21 && prefs != null && prefs.getBoolean("prefer_spotify", false);
+    }
+
+    /** Preferir Spotify, Spotify instalada y sin sesión multimedia (cerrada o sin arrancar). Necesita el acceso a notificaciones para saberlo. */
+    private boolean spotifyClosed() {
+        if (!preferSpotify() || !installed(NowPlaying.SPOTIFY) || mediaWatcher == null) return false;
+        if (!Modern.notificationAccess(this)) return false;
+        return !mediaWatcher.hasPackage(NowPlaying.SPOTIFY);
+    }
+
+    /** Abre Spotify; con play, si a los 2,5 s no suena, le manda ▶ (su receptor de teclas multimedia). */
+    private void openSpotify(boolean play) {
+        if (!launchPkg(NowPlaying.SPOTIFY)) { toast("Spotify no está instalada"); return; }
+        if (!play) return;
+        h.postDelayed(new Runnable() { public void run() {
+            if (((AudioManager) getSystemService(AUDIO_SERVICE)).isMusicActive()) return;
+            if (mediaWatcher == null || !mediaWatcher.command(0, NowPlaying.SPOTIFY)) mediaKeyTo(NowPlaying.SPOTIFY, KeyEvent.KEYCODE_MEDIA_PLAY);
+        }}, 2500);
+    }
+
+    /** Tecla multimedia (abajo y arriba) solo a una app. */
+    private boolean mediaKeyTo(String pkg, int code) {
+        if (!installed(pkg)) return false;
+        long t = SystemClock.uptimeMillis();
+        boolean ok = false;
+        for (int a : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
+            Intent i = new Intent(Intent.ACTION_MEDIA_BUTTON);
+            i.setPackage(pkg);
+            i.putExtra(Intent.EXTRA_KEY_EVENT, new KeyEvent(t, t, a, code, 0));
+            try { sendBroadcast(i); ok = true; } catch (Throwable ignored) { }
+        }
+        return ok;
     }
 
     /**
@@ -11362,7 +11575,8 @@ public class Main extends Activity {
         if (projectionActive()) { BtBridge.log("▶ no abre la app de música: Android Auto / CarPlay conectado"); return false; }
         String saved = prefs.getString("music_app", null);
         ComponentName cn = saved != null ? ComponentName.unflattenFromString(saved) : null;
-        final String pkg = cn != null ? cn.getPackageName() : firstInstalled(MUSIC_PKGS);
+        final boolean sp = preferSpotify() && installed(NowPlaying.SPOTIFY);   // CR-V: con «Preferir Spotify», ▶ es para Spotify
+        final String pkg = sp ? NowPlaying.SPOTIFY : cn != null ? cn.getPackageName() : firstInstalled(MUSIC_PKGS);
         if (pkg == null) return false;
         long t = SystemClock.uptimeMillis();
         for (int a : new int[]{KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP}) {
@@ -11373,7 +11587,7 @@ public class Main extends Activity {
         }
         h.postDelayed(new Runnable() { public void run() {
             if (am.isMusicActive()) return;
-            if (!launchSaved("music_app")) launchPkg(pkg);
+            if (sp || !launchSaved("music_app")) launchPkg(pkg);
         }}, 2500);
         return true;
     }
@@ -11466,6 +11680,12 @@ public class Main extends Activity {
         // Un aviso sin pista de otra fuente (p. ej. el sistema cuando entra la cámara de reversa)
         // no debe borrar ni pausar lo que muestra la fuente actual.
         if (curOrigin != null && !curOrigin.equals(t.origin) && !hasContent) return;
+        // CR-V: el aviso (broadcast) de Spotify repite lo que ya da su sesión multimedia, sin carátula ni controles.
+        // Si se aceptaba, la tarjeta pasaba a «bc» y ⏯ ⏭ ya no iban a Spotify. Con la sesión a la vista, se ignora.
+        if ("bc".equals(t.origin) && NowPlaying.SPOTIFY.equals(t.pkg) && mediaWatcher != null && mediaWatcher.hasPackage(NowPlaying.SPOTIFY)) return;
+        // CR-V «Preferir Spotify»: mientras Spotify suena en la pantalla, otra fuente no le cambia la tarjeta
+        if (hasContent && !t.clear && !"ms".equals(t.origin) && preferSpotify() && NowPlaying.SPOTIFY.equals(curPkg)
+                && Boolean.TRUE.equals(playingState) && !NowPlaying.SPOTIFY.equals(t.pkg)) return;
         // Con Android Auto conectado el celular manda la misma canción también por Bluetooth (AVRCP), a cada segundo
         // y a veces sin título (solo tiempo o estado). Mientras Android Auto sea la fuente, Bluetooth solo aporta
         // tiempo y estado: nunca cambia la etiqueta ni borra la pista. Antes esos avisos sin título ponían
@@ -11514,9 +11734,10 @@ public class Main extends Activity {
                 h.postDelayed(aaWait, 5000);
             }
         }
-        if (hasContent && !t.clear) { curOrigin = t.origin; if (!"bt".equals(t.origin)) otherAt = now; }
+        if (hasContent && !t.clear) { curOrigin = t.origin; curPkg = t.pkg; if (!"bt".equals(t.origin)) otherAt = now; }
         if (t.clear) {
             curOrigin = null;
+            curPkg = null;
             curTitle = curArtist = curSource = null;
             curArt = null;
             durMs = -1;
@@ -11533,6 +11754,7 @@ public class Main extends Activity {
             posSrc = "canción nueva";
             durMs = -1;
             if (!t.artSet) curArt = null;
+            if (t.artist == null) curArtist = null;   // CR-V: no dejar el artista de la canción anterior
             // ¿La notificación de Open Headunit ya trae la carátula de esta canción?
             if (!t.artSet && NotifArt.lastArt != null && textsMatch(NotifArt.lastTexts, t.title) && aaRunning()) {
                 curArt = NotifArt.lastArt;
@@ -11624,6 +11846,7 @@ public class Main extends Activity {
         if ("aa".equals(curOrigin)) {
             // La canción solo venía por Android Auto: se borra y entra lo que tenga Bluetooth (si hay).
             curOrigin = null;
+            curPkg = null;
             curTitle = curArtist = curSource = null;
             durMs = -1;
             posKnown = false;
@@ -11746,6 +11969,23 @@ public class Main extends Activity {
         if (age > 5000 || !aaRunning()) return -1;
         if (!sameTitle(NotifArt.lastTitle, curTitle) && !textsMatch(NotifArt.lastTexts, curTitle)) return -1;
         return NotifArt.lastPosMs + (Boolean.FALSE.equals(NotifArt.lastPlaying) ? 0 : age);
+    }
+
+    /** CR-V: Ajustes → Música → «Probar las fuentes de música» (Android 5+). También queda en StradaDiag/fuentes-musica.txt. */
+    private void showMusicSources() {
+        if (SDK < 21) return;
+        String r;
+        try { r = MusicSources.report(this); } catch (Throwable e) { r = "Error: " + e; }
+        java.io.File f = MusicSources.save(r);
+        if (f != null) r = r + "\n\n" + I18n.t("Se guardó en") + " " + f.getAbsolutePath();
+        new TB(this, dlg()).raw().diag()
+            .setTitle(I18n.t("Fuentes de música"))
+            .setMessage(r)
+            .setPositiveButton("OK", null)
+            .setNeutralButton(I18n.t("Repetir"), new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) { showMusicSources(); }
+            })
+            .show();
     }
 
     private void showPlayerDiag() {
@@ -11974,6 +12214,16 @@ public class Main extends Activity {
             notifHint = wantsNotifAccess();
             trackTv.setText(I18n.t(notifHint ? "Música sonando" : "Nada sonando"));
             artistTv.setText(I18n.t(notifHint ? "Toca para ver la canción" : "Radio, Bluetooth o USB"));
+            // CR-V «Preferir Spotify»: decir por qué no hay canción y qué hacer con un toque
+            if (!notifHint && preferSpotify() && installed(NowPlaying.SPOTIFY)) {
+                if (!Modern.notificationAccess(this)) {
+                    trackTv.setText(I18n.t("Spotify: falta un permiso"));
+                    artistTv.setText(I18n.t("Toca para activar «Acceso a notificaciones»"));
+                } else if (spotifyClosed()) {
+                    trackTv.setText(I18n.t("Spotify está cerrada"));
+                    artistTv.setText(I18n.t("Toca o pulsa ▶ para abrir Spotify"));
+                }
+            }
             sourceTv.setText("");
             timePosTv.setText("");
             playerArt.setArt(null);
@@ -14307,6 +14557,19 @@ public class Main extends Activity {
             new Runnable() { public void run() { pickFor("aa", "Android Auto"); } });
         row(c, "App de CarPlay", "Requiere pantalla con CarPlay o un adaptador", appLabel("carplay", carPlayApp() != null ? labelOf(carPlayApp()) : "Ninguna"),
             new Runnable() { public void run() { pickFor("carplay", "CarPlay"); } });
+        // CR-V: lo único con lo que StradaOS abre Android Auto sin tocar el botón es «Abrir una app al encender».
+        // Este interruptor lo bloquea para las apps de Android Auto / CarPlay. Lo que abre X-Car al conectar el
+        // celular es de X-Car o de la pantalla: StradaOS no lo controla (ver «¿Quién abre Android Auto?»).
+        String bootPkg = bootAppPackage();
+        boolean bootIsAa = bootPkg != null && isProjectionTarget(bootPkg);
+        toggle(c, "No abrir Android Auto solo", bootIsAa
+                ? I18n.t("Ahora StradaOS abre {} al encender («Abrir una app al encender»). Actívalo para que solo se abra con el botón").replace("{}", labelOf(bootPkg))
+                : "StradaOS solo abre Android Auto cuando tocas su botón. Esto evita que lo abra al encender aunque lo elijas en «Abrir una app al encender»",
+            prefs.getBoolean("aa_no_auto", false), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("aa_no_auto", i == 1).apply(); showSettings(C_CONN);
+            }});
+        row(c, "¿Quién abre Android Auto?", "Si se abre solo al conectar el celular, lo hace X-Car o la pantalla, no StradaOS", null,
+            new Runnable() { public void run() { aaOwnerHelp(); } });
         // 2.44: la pantalla del celular por Wi-Fi con StradaOS Link (gratis, sobre cualquier tema)
         LinearLayout ph = section(body, "Pantalla del celular");
         toggle(ph, "Pantalla del celular", "Mira tu celular Android aquí con la app StradaOS Link, por Wi-Fi", phoneOn(), new IntCb() { public void on(int i) {
@@ -15139,6 +15402,15 @@ public class Main extends Activity {
         LinearLayout ma = section(body, "App de música");
         row(ma, "App de música preferida", "Se abre al tocar el reproductor del inicio", autoLabel("music_app", MUSIC_PKGS, "Toca para elegir"),
             new Runnable() { public void run() { pickFor("music_app", "Música"); } });
+        // CR-V: Spotify primero en la tarjeta de música
+        if (SDK >= 21) toggle(ma, "Preferir Spotify", "La tarjeta usa la sesión de Spotify de esta pantalla cuando existe (salvo que esté en pausa y otra app suene). Si Spotify está cerrada, la tarjeta lo dice y un toque o ▶ la abre",
+            prefs.getBoolean("prefer_spotify", false), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("prefer_spotify", i == 1).apply();
+                if (i == 1 && !installed(NowPlaying.SPOTIFY)) toast("Spotify no está instalada");
+                if (mediaWatcher != null) try { mediaWatcher.start(); } catch (Throwable ignored) { }
+                renderTrack();
+                showSettings(settingsCat);
+            }});
         LinearLayout c = section(body, "Pista en reproducción");
         // Play pide que la accesibilidad sea solo para personas con discapacidad: en esa versión no va (manifiesto de Play)
         if (!Canal.PLAY) row(c, "Carátula de Android Auto", "Lee la notificación de Open Headunit (accesibilidad)", NotifArt.running ? "Activada" : "Desactivada",
@@ -15167,6 +15439,8 @@ public class Main extends Activity {
                 coverArt = null;
                 toast("Carátulas borradas");
             }});
+        if (SDK >= 21) row(c, "Probar las fuentes de música", "Con la música sonando: dice si Spotify, el Bluetooth del celular y X-Car le dan a StradaOS la canción, la carátula y los controles", null,
+            new Runnable() { public void run() { showMusicSources(); } });
         row(c, "Diagnóstico del reproductor", "Fuente activa, lector de notificaciones y Bluetooth", null, new Runnable() { public void run() { showPlayerDiag(); } });
         row(c, "Exportar la app de Bluetooth de fábrica", "Si la música Bluetooth no aparece en el inicio: guarda esa app en un archivo .zip (en la pantalla o en una USB) para enviarlo y que StradaOS aprenda a leerla. Sin ADB",
             null, new Runnable() { public void run() { btExport(); } });
@@ -15472,7 +15746,7 @@ public class Main extends Activity {
         java.text.DateFormat df = I18n.sdf("d MMM yyyy, HH:mm");
         for (Backup.Info i : found) {
             items.add(df.format(new Date(i.created)) + "  ·  StradaOS " + i.version
-                + (Backup.AUTO.equals(i.file.getName()) ? "  ·  " + I18n.t("automática") : "") + "\n" + i.file.getParent());
+                + (Backup.isAuto(i.file.getName()) ? "  ·  " + I18n.t(Backup.AUTO_TEST.equals(i.file.getName()) ? "automática de la versión de prueba" : "automática") : "") + "\n" + i.file.getParent());
         }
         if (doc != null) items.add(I18n.t("Buscar el archivo…"));
         new TB(this, dlg()).raw().wide()
@@ -15635,6 +15909,12 @@ public class Main extends Activity {
     private void runBootApp(long delay) {
         final String comp = prefs.getString("boot_app", "");
         if (comp.length() == 0 || !prefs.getBoolean("setup_done", false)) return;
+        // CR-V «No abrir Android Auto solo»
+        String bp = bootAppPackage();
+        if (prefs.getBoolean("aa_no_auto", false) && bp != null && isProjectionTarget(bp)) {
+            BtBridge.log("Al encender: no se abre " + bp + " (No abrir Android Auto solo)");
+            return;
+        }
         if (welcome != null) delay = Math.max(delay, welcome.remaining() + 400);   // 2.38: primero termina la bienvenida
         h.postDelayed(new Runnable() { public void run() {
             if (isFinishing()) return;
@@ -16509,6 +16789,49 @@ public class Main extends Activity {
             if (after != null) after.run();
             else if (settingsView != null) showSettings(settingsCat);
         }});
+    }
+
+    // ── CR-V: quién abre Android Auto ──
+
+    /** Paquete de «Abrir una app al encender», o null. */
+    private String bootAppPackage() {
+        String comp = prefs.getString("boot_app", "");
+        if (comp.length() == 0) return null;
+        try { ComponentName cn = ComponentName.unflattenFromString(comp); return cn != null ? cn.getPackageName() : comp; }
+        catch (Throwable e) { return null; }
+    }
+
+    private static String pkgOf(String pkgOrComponent) {
+        if (pkgOrComponent == null) return null;
+        try { return pkgOrComponent.contains("/") ? ComponentName.unflattenFromString(pkgOrComponent).getPackageName() : pkgOrComponent; }
+        catch (Throwable e) { return null; }
+    }
+
+    /** ¿Es una app de Android Auto / CarPlay / X-Car (la elegida en Conexión o una conocida)? */
+    private boolean isProjectionTarget(String pkg) {
+        if (pkg == null) return false;
+        if (Projection.isProjection(pkg) || USB_HOG_SET.contains(pkg)) return true;
+        if (pkg.equals(prefs.getString("conn_app", null)) || pkg.equals(pkgOf(prefs.getString("aa", null)))
+                || pkg.equals(pkgOf(prefs.getString("carplay", null))) || pkg.equals(nativeProjectionApp())) return true;
+        String l = labelOf(pkg);
+        String ll = l == null ? "" : l.toLowerCase(ES);
+        return Projection.isXcar(pkg, l) || ll.contains("android auto") || ll.contains("carplay");
+    }
+
+    /** Explica qué parte abre Android Auto al conectar el celular. No promete controlar lo que no controla. */
+    private void aaOwnerHelp() {
+        String bp = bootAppPackage();
+        boolean bootIsAa = bp != null && isProjectionTarget(bp);
+        String now = bootIsAa
+            ? (prefs.getBoolean("aa_no_auto", false)
+                ? I18n.t("StradaOS: «Abrir una app al encender» tiene {}, pero «No abrir Android Auto solo» lo bloquea.").replace("{}", labelOf(bp))
+                : I18n.t("StradaOS: SÍ lo abre al encender, porque {} está en «Abrir una app al encender» (Ajustes → Sistema → Al encender). Quítalo de ahí o activa «No abrir Android Auto solo».").replace("{}", labelOf(bp)))
+            : I18n.t("StradaOS: no abre Android Auto por su cuenta. Solo lo abre al tocar el botón de Android Auto.");
+        new TB(this, dlg()).raw()
+            .setTitle(I18n.t("¿Quién abre Android Auto?"))
+            .setMessage(now + "\n\n" + I18n.t("X-Car (el Android Auto de la pantalla) y el sistema de la pantalla sí pueden abrirse solos al conectar el celular por USB o por Wi-Fi. Eso es de ellos: StradaOS no puede impedirlo. Busca una opción como «Conexión automática» o «Abrir al conectar» dentro de X-Car o en los ajustes de fábrica de la pantalla (Ajustes del carro / Ajustes de fábrica). En el celular también puedes desactivar el inicio automático de Android Auto en: Ajustes → Dispositivos conectados → Android Auto → «Iniciar Android Auto automáticamente»."))
+            .setPositiveButton("OK", null)
+            .show();
     }
 
     private void openAndroidAuto() {

@@ -15,6 +15,7 @@ public class MediaListener extends NotificationListenerService {
     /** 2.30 (#50): anota las apps de Android Auto / CarPlay con notificación (ver Projection). */
     private static void note(StatusBarNotification n) {
         String p = n.getPackageName();
+        if (isMedia(n)) Projection.mediaApps.add(p);   // CR-V: todas, para «Probar las fuentes de música»
         if (!Projection.isProjection(p)) return;
         Projection.any.add(p);
         if (isMedia(n)) Projection.media.add(p);
@@ -36,6 +37,13 @@ public class MediaListener extends NotificationListenerService {
     @Override public void onNotificationRemoved(StatusBarNotification sbn) {
         try {
             String p = sbn.getPackageName();
+            if (isMedia(sbn)) {
+                // CR-V: la app ya no tiene notificación multimedia si no le queda ninguna
+                StatusBarNotification[] all = getActiveNotifications();
+                boolean left = false;
+                if (all != null) for (StatusBarNotification n : all) if (p.equals(n.getPackageName()) && isMedia(n)) left = true;
+                if (!left) Projection.mediaApps.remove(p);
+            }
             if (!Projection.isProjection(p)) return;
             StatusBarNotification[] a = getActiveNotifications();
             boolean still = false, media = false;

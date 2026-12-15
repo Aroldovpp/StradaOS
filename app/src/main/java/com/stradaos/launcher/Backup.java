@@ -33,6 +33,15 @@ import java.util.Set;
  */
 public class Backup {
     static final String PREFIX = "StradaOS-backup", EXT = ".json", AUTO = "StradaOS-backup-auto.json";
+    /** CR-V: la versión de prueba (…launcher.debug) guarda su copia automática con otro nombre, para no pisar la de la
+     *  versión normal instalada en la misma pantalla. Las dos se ven al restaurar. */
+    static final String AUTO_TEST = "StradaOS-backup-auto-prueba.json";
+
+    static String autoName(Context c) {
+        return c != null && c.getPackageName().endsWith(".debug") ? AUTO_TEST : AUTO;
+    }
+
+    static boolean isAuto(String fileName) { return AUTO.equals(fileName) || AUTO_TEST.equals(fileName); }
     static final int FORMAT = 1;
 
     /** Datos que no se copian ni se restauran: son de este equipo o de este momento (descargas, cachés, pruebas). */
@@ -251,7 +260,7 @@ public class Backup {
             roots.add(primary());
             roots.addAll(removable(c));
             for (File r : roots) {
-                try { save(c, r, AUTO, json); ok++; } catch (Throwable ignored) { }
+                try { save(c, r, autoName(c), json); ok++; } catch (Throwable ignored) { }
             }
         } catch (Throwable e) {
             Guard.log("Copia automática: " + e);

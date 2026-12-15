@@ -70,7 +70,9 @@ public class Modern {
 
     public static boolean notificationAccess(Context c) {
         String s = Settings.Secure.getString(c.getContentResolver(), "enabled_notification_listeners");
-        return s != null && s.contains(c.getPackageName());
+        // CR-V: con «/» al final: si no, la versión de prueba (…launcher.debug) con permiso hacía creer a la normal
+        // (…launcher) que también lo tenía
+        return s != null && s.contains(c.getPackageName() + "/");
     }
 
     /** «Mostrar sobre otras apps» (Android 6+): en Android 10+ es lo que deja abrirse solo al encender (2.47). */

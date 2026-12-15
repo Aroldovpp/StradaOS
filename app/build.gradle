@@ -5,6 +5,7 @@ plugins {
 // Firma de release: se toma de variables de entorno (GitHub Actions). Sin ellas, el APK de release
 // queda sin firmar (así lo necesita F-Droid, que firma con su propia clave).
 def ksPath = System.getenv('STRADAOS_KEYSTORE')
+def crvKs = System.getenv('CRV_TEST_KEYSTORE')   // CR-V: llave de prueba de crv-apk.yml (ver signingConfigs)
 
 // Versión de Google Play: se compila SOLO con -Pplay (play.yml: bundleRelease -Pplay para Play, assembleDebug -Pplay para la
 // «StradaOS Play Prueba»). Sin -Pplay todo queda exactamente como antes: GitHub, F-Droid y todos los workflows no cambian.
@@ -43,6 +44,19 @@ android {
     }
 
     signingConfigs {
+        // CR-V: llave de prueba SOLO para la versión de prueba compilada sin la llave del proyecto (p. ej. en un fork).
+        // No está en el repositorio: crv-apk.yml la crea una vez y la guarda en la caché de GitHub Actions, así cada
+        // APK de prueba nuevo se instala encima del anterior. Nunca firma la versión normal.
+        if (crvKs) {
+            crvtest {
+                storeFile file(crvKs)
+                storePassword 'android'
+                keyAlias 'crvtest'
+                keyPassword 'android'
+                enableV1Signing true   // Android 4.x solo entiende la firma v1
+                enableV2Signing true
+            }
+        }
         if (ksPath) {
             release {
                 storeFile file(ksPath)
@@ -67,6 +81,7 @@ android {
             versionNameSuffix '-prueba'
             manifestPlaceholders = [appLabel: play ? 'StradaOS Play Prueba' : 'StradaOS Prueba']
             if (ksPath) signingConfig signingConfigs.release
+            else if (crvKs) signingConfig signingConfigs.crvtest
         }
     }
 

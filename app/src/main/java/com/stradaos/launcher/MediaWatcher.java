@@ -39,6 +39,11 @@ public class MediaWatcher {
         try {
             msm = (MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
             ComponentName cn = new ComponentName(ctx, MediaListener.class);
+            // CR-V: si Android soltó el lector de notificaciones (pasa en pantallas que cierran apps en segundo plano),
+            // se le pide volver a conectarlo. Sin él, la lista de sesiones deja de avisar y la tarjeta queda vieja.
+            if (android.os.Build.VERSION.SDK_INT >= 24 && !MediaListener.connected && Modern.notificationAccess(ctx)) {
+                try { android.service.notification.NotificationListenerService.requestRebind(cn); } catch (Throwable ignored) { }
+            }
             msm.removeOnActiveSessionsChangedListener(sessions);
             msm.addOnActiveSessionsChangedListener(sessions, cn);
             pick(msm.getActiveSessions(cn));
@@ -62,6 +67,27 @@ public class MediaWatcher {
         } catch (Throwable e) { return false; }
     }
 
+    /** CR-V: Ajustes → Música → «Preferir Spotify». */
+    private boolean preferSpotify() {
+        try { return ctx.getSharedPreferences("launcher", 0).getBoolean("prefer_spotify", false); }
+        catch (Throwable e) { return false; }
+    }
+
+    private static boolean isSpotify(MediaController m) {
+        try { return m != null && NowPlaying.SPOTIFY.equals(m.getPackageName()); } catch (Throwable e) { return false; }
+    }
+
+    private static boolean hasSong(MediaController m) {
+        try {
+            MediaMetadata md = m.getMetadata();
+            return md != null && (md.getString(MediaMetadata.METADATA_KEY_TITLE) != null || md.getString(MediaMetadata.METADATA_KEY_ARTIST) != null);
+        } catch (Throwable e) { return false; }
+    }
+
+    private static boolean same(MediaController a, MediaController b) {
+        try { return a != null && b != null && a.getSessionToken().equals(b.getSessionToken()); } catch (Throwable e) { return false; }
+    }
+
     /** Escucha el estado de todas las sesiones (no solo la que se muestra). */
     private void watchAll(List<MediaController> list) {
         for (int i = 0; i < all.size(); i++) try { all.get(i).unregisterCallback(allCb.get(i)); } catch (Throwable ignored) { }
@@ -71,11 +97,14 @@ public class MediaWatcher {
         for (final MediaController m : list) {
             MediaController.Callback c = new MediaController.Callback() {
                 public void onPlaybackStateChanged(PlaybackState st) {
-                    // otra app empezó a sonar y la que se muestra no: pasar a la que suena
-                    if (st != null && st.getState() == PlaybackState.STATE_PLAYING
-                            && (current == null || (!current.getSessionToken().equals(m.getSessionToken()) && !playing(current)))) {
-                        switchTo(m);
+                    if (st == null || st.getState() != PlaybackState.STATE_PLAYING || same(current, m)) return;
+                    // CR-V «Preferir Spotify»: si Spotify suena, nadie se la quita; si Spotify empieza a sonar, pasa a ella
+                    if (preferSpotify()) {
+                        if (isSpotify(current) && playing(current)) return;
+                        if (isSpotify(m)) { switchTo(m); return; }
                     }
+                    // otra app empezó a sonar y la que se muestra no: pasar a la que suena
+                    if (current == null || !playing(current)) switchTo(m);
                 }
             };
             try { m.registerCallback(c, ui); all.add(m); allCb.add(c); } catch (Throwable ignored) { }
@@ -83,10 +112,15 @@ public class MediaWatcher {
     }
 
     private void switchTo(MediaController best) {
-        if (current != null && best != null && current.getSessionToken().equals(best.getSessionToken())) { emit(); return; }
+        if (current != null && best != null && same(current, best)) { emit(); return; }
+        boolean changed = current != null;
         if (current != null) try { current.unregisterCallback(cb); } catch (Throwable ignored) { }
         current = best;
-        if (current != null) current.registerCallback(cb, ui);
+        shownSong = false;
+        // CR-V: al cambiar de app, primero se borra lo de la anterior (antes, si la nueva no traía canción, se quedaba
+        // el título y la carátula de la otra app)
+        if (changed && best != null) emitClear();
+        if (current != null) try { current.registerCallback(cb, ui); } catch (Throwable ignored) { }
         emit();
     }
 
@@ -98,13 +132,48 @@ public class MediaWatcher {
         watchAll(list);
         MediaController best = null;
         if (list != null) {
-            for (MediaController m : list) if (playing(m)) { best = m; break; }
-            // nada suena: se mantiene la que se mostraba si sigue activa; si no, la primera de la lista
+            // CR-V «Preferir Spotify»: su sesión manda mientras exista, salvo que esté en pausa y otra app esté sonando
+            if (preferSpotify()) {
+                MediaController sp = null;
+                boolean otherPlaying = false;
+                for (MediaController m : list) {
+                    if (isSpotify(m)) { if (sp == null) sp = m; }
+                    else if (playing(m)) otherPlaying = true;
+                }
+                if (sp != null && (playing(sp) || !otherPlaying)) best = sp;
+            }
+            if (best == null) for (MediaController m : list) if (playing(m)) { best = m; break; }
+            // nada suena: se mantiene la que se mostraba si sigue activa
             if (best == null && current != null)
-                for (MediaController m : list) if (m.getSessionToken().equals(current.getSessionToken())) { best = m; break; }
+                for (MediaController m : list) if (same(m, current)) { best = m; break; }
+            // CR-V: si no, la primera con canción (las apps del equipo publican sesiones vacías que dejaban «Nada sonando»)
+            if (best == null) for (MediaController m : list) if (hasSong(m)) { best = m; break; }
             if (best == null && !list.isEmpty()) best = list.get(0);
         }
         switchTo(best);
+    }
+
+    /** CR-V: true si la app tiene una sesión multimedia activa (p. ej. Spotify abierta). */
+    public boolean hasPackage(String pkg) {
+        return find(pkg) != null;
+    }
+
+    /** CR-V: paquete de la sesión que se muestra, o null. */
+    public String currentPackage() {
+        try { return current != null ? current.getPackageName() : null; } catch (Throwable e) { return null; }
+    }
+
+    private MediaController find(String pkg) {
+        if (pkg == null) return null;
+        try {
+            if (current != null && pkg.equals(current.getPackageName())) return current;
+        } catch (Throwable ignored) { }
+        for (MediaController m : all) try { if (pkg.equals(m.getPackageName())) return m; } catch (Throwable ignored) { }
+        try {
+            List<MediaController> list = msm.getActiveSessions(new ComponentName(ctx, MediaListener.class));
+            if (list != null) for (MediaController m : list) if (pkg.equals(m.getPackageName())) return m;
+        } catch (Throwable ignored) { }
+        return null;
     }
 
     /** Para el diagnóstico: cada sesión multimedia activa (app, estado, canción). «*» = la que se muestra. */
@@ -134,6 +203,10 @@ public class MediaWatcher {
                 if (md != null) {
                     String t = md.getString(MediaMetadata.METADATA_KEY_TITLE), a = md.getString(MediaMetadata.METADATA_KEY_ARTIST);
                     if (t != null || a != null) song = "«" + t + "» — " + a;
+                    // CR-V: ¿trae carátula? (para saber qué fuente la da: Spotify en la pantalla, Bluetooth, X-Car…)
+                    boolean art = md.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART) != null || md.getBitmap(MediaMetadata.METADATA_KEY_ART) != null
+                        || md.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON) != null;
+                    song += art ? " · con carátula" : " · sin carátula";
                 }
             } catch (Throwable ignored) { }
             sb.append("\n  ").append(cur ? "* " : "· ").append(m.getPackageName()).append(": ").append(st).append(", ").append(song);
@@ -150,6 +223,17 @@ public class MediaWatcher {
         public void onSessionDestroyed() { start(); }
     };
 
+    /** CR-V: true cuando la sesión que se muestra ya mandó una canción (para no poner el nombre de la app encima). */
+    private boolean shownSong;
+
+    private void emitClear() {
+        NowPlaying.Track t = new NowPlaying.Track();
+        t.origin = "ms";
+        t.clear = true;
+        t.artSet = true;
+        listener.onTrack(t);
+    }
+
     private void emit() {
         final NowPlaying.Track t = new NowPlaying.Track();
         t.origin = "ms";
@@ -157,6 +241,7 @@ public class MediaWatcher {
             t.clear = true;
             t.artSet = true;
         } else {
+            try { t.pkg = current.getPackageName(); } catch (Throwable ignored) { }
             try {
                 t.source = String.valueOf(ctx.getPackageManager().getApplicationLabel(
                         ctx.getPackageManager().getApplicationInfo(current.getPackageName(), 0)));
@@ -176,6 +261,15 @@ public class MediaWatcher {
                 t.art = art;
                 t.artSet = true;
             }
+            if (t.title != null || t.artist != null) shownSong = true;
+            else if (!shownSong) {
+                // CR-V: la app aún no manda la canción (Spotify recién abierta): su nombre y la carátula vacía, no
+                // «Nada sonando» ni la canción de otra fuente
+                t.title = t.source;
+                t.artist = "";
+                t.art = null;
+                t.artSet = true;
+            }
             PlaybackState st = current.getPlaybackState();
             if (st != null) {
                 t.playing = st.getState() == PlaybackState.STATE_PLAYING || st.getState() == PlaybackState.STATE_BUFFERING;
@@ -192,15 +286,21 @@ public class MediaWatcher {
 
     /** Controles: 1 siguiente, -1 anterior, 0 play/pausa. Devuelve false si no hay sesión. */
     public boolean command(int which) {
-        MediaController c = current;
+        return command(which, null);
+    }
+
+    /**
+     * CR-V: los botones van a la sesión de la app que muestra la tarjeta (pkg); si es null, a la que se muestra.
+     * Antes iban siempre a la sesión elegida aquí, aunque la tarjeta mostrara otra fuente.
+     */
+    public boolean command(int which, String pkg) {
+        MediaController c = pkg != null ? find(pkg) : current;
         if (c == null) return false;
         MediaController.TransportControls tc = c.getTransportControls();
         if (which == 1) tc.skipToNext();
         else if (which == -1) tc.skipToPrevious();
-        else {
-            PlaybackState st = c.getPlaybackState();
-            if (st != null && st.getState() == PlaybackState.STATE_PLAYING) tc.pause(); else tc.play();
-        }
+        else if (playing(c)) tc.pause();   // también «cargando» (Spotify DJ entre canciones): antes mandaba play
+        else tc.play();
         return true;
     }
 }
