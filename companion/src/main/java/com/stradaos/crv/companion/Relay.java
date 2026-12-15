@@ -277,6 +277,22 @@ final class Relay {
 
     // ── Wi-Fi: find StradaOS on the Wi-Fi network the phone is on (if any), even while mobile data is the internet ──
     private void tryWifi() {
+        // emulator tests only: phone and stereo app on the same test device. Set only with «run-as» on the test build
+        // (relay prefs «test_host»); a normal install never has it.
+        String th = prefs.getString("test_host", "");
+        if (th.length() > 0) {
+            try {
+                Socket s = new Socket();
+                s.connect(new InetSocketAddress(th, TCP_PORT), 3000);
+                s.setTcpNoDelay(true);
+                Link l = new Link("Wi-Fi", s.getOutputStream(), s);
+                wifi = l;
+                wifiStatus = "connected to " + th + " (test)";
+                reader(l, s.getInputStream());
+                onLinkUp(l);
+            } catch (Throwable e) { wifiStatus = "test host " + th + ": " + e.getMessage(); }
+            return;
+        }
         try {
             ConnectivityManager cm = (ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
             Network wn = null;

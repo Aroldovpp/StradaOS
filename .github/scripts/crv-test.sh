@@ -37,14 +37,15 @@ x=open('crvtest/ui.xml',encoding='utf-8',errors='ignore').read()
 for m in re.finditer(r'<node [^>]*>', x):
     n=m.group(0)
     tm=re.search(r' text="([^"]*)"', n); bm=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n)
-    if tm and bm and tm.group(1).replace('&amp;','&').replace('&#8230;','…')==t:
+    if tm and bm and tm.group(1).replace('&amp;','&').replace('&#8230;','…').strip().lower()==t.lower():
         a,b,c,d=map(int,bm.groups()); print((a+c)//2,(b+d)//2); break
 P
 }
 # scroll the settings page down until the text shows; 0 = found
-seek() { for k in $(seq 1 14); do dumpui; [ -n "$(find_text "$1")" ] && return 0; adb shell input swipe 640 500 640 170 350; sleep 1; done; return 1; }
+top() { for k in 1 2 3 4 5 6 7 8 9 10; do adb shell input swipe 640 150 640 580 120; done; sleep 1; }
+seek() { top; for k in $(seq 1 16); do dumpui; [ -n "$(find_text "$1")" ] && return 0; adb shell input swipe 640 500 640 170 350; sleep 1; done; return 1; }
 tap_text() { seek "$1" || return 1; xy=$(find_text "$1"); adb shell input tap $xy; sleep 2; return 0; }
-crashed() { adb logcat -d | grep -q "FATAL EXCEPTION"; }
+crashed() { adb logcat -d -b crash 2>/dev/null | grep -q "FATAL EXCEPTION"; }
 
 adb push marker.png /data/local/tmp/marker.png >/dev/null
 adb push carphoto.png /data/local/tmp/carphoto.png >/dev/null
@@ -146,15 +147,16 @@ shot 08-normal-backup
 adb shell input keyevent 4; sleep 1
 go crv-backup-save:StradaOS-backup-crv-sample.json 5
 SAMPLE=$(logs | grep "PRUEBA crv-copia guardada" | tail -1 | sed 's/.*guardada: //')
-check "sample backup written ($SAMPLE)" '[ -n "$SAMPLE" ] && adb shell ls "$SAMPLE" >/dev/null 2>&1'
-adb pull "$SAMPLE" $OUT/StradaOS-backup-crv-sample.json >/dev/null
+# Android 11 hides Android/data from the shell: read it as the app
+adb exec-out run-as $PKG cat "$SAMPLE" > $OUT/StradaOS-backup-crv-sample.json 2>/dev/null
+check "sample backup written ($SAMPLE)" '[ -n "$SAMPLE" ] && [ -s $OUT/StradaOS-backup-crv-sample.json ] && grep -q "\"app\"" $OUT/StradaOS-backup-crv-sample.json'
 check "sample backup contains the marker PNG" 'grep -q "\"marker\"" $OUT/StradaOS-backup-crv-sample.json'
 check "sample backup contains the car photo" 'grep -q "\"photo\"" $OUT/StradaOS-backup-crv-sample.json'
 BEFORE=$(state)
 adb uninstall $PKG >/dev/null; adb install -g new.apk | tail -1
 go saltar 15; go idioma:en 5
-adb shell mkdir -p /sdcard/StradaOS; adb push $OUT/StradaOS-backup-crv-sample.json /sdcard/StradaOS/restore-test.json >/dev/null
-go crv-backup-restore:/sdcard/StradaOS/restore-test.json 8
+adb push $OUT/StradaOS-backup-crv-sample.json /data/local/tmp/restore-test.json >/dev/null; adb shell chmod 644 /data/local/tmp/restore-test.json
+go crv-backup-restore:/data/local/tmp/restore-test.json 8
 check "restore into a clean install reports no error" 'logs | grep "PRUEBA crv-copia restaurada" | tail -1 | grep -q "error=null"'
 AFTER=$(state)
 for f in voz= marcador= bordes= spotify= nombre=; do
@@ -163,10 +165,10 @@ done
 check "restore brings back the car photo" 'adb shell run-as $PKG ls files/car_custom.png >/dev/null 2>&1'
 go crv-home 6; shot 09-after-restore
 if [ -f sample-prev.json ]; then
-  adb push sample-prev.json /sdcard/StradaOS/restore-prev.json >/dev/null
-  go crv-backup-restore:/sdcard/StradaOS/restore-prev.json 8
+  adb push sample-prev.json /data/local/tmp/restore-prev.json >/dev/null; adb shell chmod 644 /data/local/tmp/restore-prev.json
+  go crv-backup-restore:/data/local/tmp/restore-prev.json 8
   check "the test backup saved by the previous release restores" 'logs | grep "PRUEBA crv-copia restaurada" | tail -1 | grep -q "error=null"'
-  go crv-backup-restore:/sdcard/StradaOS/restore-test.json 6
+  go crv-backup-restore:/data/local/tmp/restore-test.json 6
 else note "no saved test backup from a previous release yet (first run)"; fi
 
 # ───────── 7. Spotify card with a stand-in Spotify (title, square cover, controls, late cover) ─────────
@@ -194,8 +196,13 @@ check "skipping from the phone side: card follows (yellow)" 'state | grep -q "ti
 shot 11-spotify-after-skips
 
 # ───────── 8. Companion on the same emulator (Wi-Fi link to StradaOS, share, interruption) ─────────
-adb shell am start-foreground-service -n $COMP/$COMP.RelayService --es why test >/dev/null; sleep 20
-adb shell am start -n $COMP/$COMP.MainActivity >/dev/null; sleep 3; shot 12-companion
+# phone and stereo app share this one test device, so the Companion is pointed at 127.0.0.1 (test-only setting)
+printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="test_host">127.0.0.1</string>\n<string name="share_mode">stereo</string>\n</map>\n' > relay.xml
+adb push relay.xml /data/local/tmp/relay.xml >/dev/null; adb shell chmod 644 /data/local/tmp/relay.xml
+adb shell am start -n $COMP/$COMP.MainActivity >/dev/null; sleep 2; adb shell am force-stop $COMP
+adb shell run-as $COMP mkdir -p shared_prefs; adb shell run-as $COMP cp /data/local/tmp/relay.xml shared_prefs/relay.xml
+adb shell am start -n $COMP/$COMP.MainActivity --ez crv_test_start true >/dev/null; sleep 25; shot 12-companion
+go crv-home 3
 go crv-dump 3
 LINK=$(state | grep -o "companion=[^ ]*")
 note "Companion link on the emulator: $LINK (Bluetooth can't be tested here; Wi-Fi uses the emulator's own network)"
@@ -207,11 +214,6 @@ if echo "$LINK" | grep -q "Wi-Fi"; then
   sleep 8
   check "after the interruption: right song and cover" 'state | grep -q "titulo=Song Four .*#fffdd835"'
   # share from Google Maps (send to stereo mode) → preview on the stereo
-  adb shell am force-stop $COMP
-  printf '<?xml version="1.0" encoding="utf-8" standalone="yes" ?>\n<map>\n<string name="share_mode">stereo</string>\n</map>\n' > relay.xml
-  adb push relay.xml /data/local/tmp/relay.xml >/dev/null; adb shell chmod 644 /data/local/tmp/relay.xml
-  adb shell run-as $COMP mkdir -p shared_prefs; adb shell run-as $COMP cp /data/local/tmp/relay.xml shared_prefs/relay.xml
-  adb shell am start-foreground-service -n $COMP/$COMP.RelayService --es why test >/dev/null; sleep 15
   adb shell am start -n $COMP/$COMP.ShareActivity -a android.intent.action.SEND -t text/plain \
     --es android.intent.extra.TEXT "'Talbot Health Center
 219 S Washington St, Easton, MD 21601
@@ -225,7 +227,7 @@ else
 fi
 adb shell run-as $COMP cat shared_prefs/relay.xml > $OUT/companion-prefs.xml 2>/dev/null
 
-adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime" -A 12 | head -80 > $OUT/crashes.txt
+adb logcat -d -b crash 2>/dev/null | grep -A 25 "FATAL EXCEPTION" | head -120 > $OUT/crashes.txt
 check "no crashes during the whole test" '[ ! -s $OUT/crashes.txt ]'
 logs > $OUT/stradaos-log.txt
 echo "---"; echo "failures: $FAILS"

@@ -39,6 +39,10 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
+        // emulator tests: «am start … --ez crv_test_start true» starts the relay like the Start button (debug builds only)
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0
+                && getIntent() != null && getIntent().getBooleanExtra("crv_test_start", false))
+            try { startForegroundService(new Intent(this, RelayService.class).putExtra("why", "emulator test")); } catch (Throwable ignored) { }
         ScrollView sv = new ScrollView(this);
         LinearLayout l = new LinearLayout(this);
         l.setOrientation(LinearLayout.VERTICAL);
