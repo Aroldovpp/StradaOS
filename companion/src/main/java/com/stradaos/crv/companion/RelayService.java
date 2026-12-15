@@ -26,8 +26,16 @@ public class RelayService extends Service {
             .setOngoing(true)
             .build();
         try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
-            else startForeground(1, n);
+            if (Build.VERSION.SDK_INT >= 29) {
+                // with location allowed, also as a location service so the phone GPS keeps flowing with the screen locked
+                boolean loc = checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+                try {
+                    startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE | (loc ? ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION : 0));
+                } catch (Throwable e) {
+                    startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE);
+                    Relay.get(this).logLine("phone GPS only while the app is open (Android blocked location in background start)");
+                }
+            } else startForeground(1, n);
         } catch (Throwable e) {
             Relay.get(this).lastErr = "foreground service: " + e;
         }

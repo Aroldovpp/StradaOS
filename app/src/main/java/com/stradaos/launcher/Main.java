@@ -321,6 +321,14 @@ public class Main extends Activity {
                 public void onPhoneNav(final String app, final String title, final String text, final Bitmap icon, final boolean end) {
                     h.post(new Runnable() { public void run() { showPhoneNav(app, title, text, icon, end); } });
                 }
+                // CR-V: GPS del celular cuando el de la pantalla no tiene señal fresca (4 s): el carro sigue moviéndose
+                public void onPhoneLoc(final android.location.Location l) {
+                    h.post(new Runnable() { public void run() {
+                        if (SystemClock.elapsedRealtime() - lastOwnFix < 4000) return;
+                        phoneGpsAt = SystemClock.elapsedRealtime();
+                        gpsListener.onLocationChanged(l);
+                    }});
+                }
             };
             try { CompanionLink.start(this); } catch (Throwable ignored) { }
         }
@@ -11320,9 +11328,13 @@ public class Main extends Activity {
         return nombre.length() > 0 ? saludo + ", " + nombre : saludo;
     }
 
+    /** CR-V: último dato del GPS de la pantalla y del celular (companion). */
+    private long lastOwnFix, phoneGpsAt;
+
     private final LocationListener gpsListener = new LocationListener() {
         public void onLocationChanged(Location l) {
             if (!validLoc(l)) return;   // 0,0 sin señal (#37): cuenta como «sin GPS»
+            if (!"phone".equals(l.getProvider())) lastOwnFix = SystemClock.elapsedRealtime();   // CR-V
             lastFix = SystemClock.elapsedRealtime();
             lastFixAny = lastFix;
             setGps(true, l.hasSpeed() ? l.getSpeed() * 3.6f : 0);
@@ -11640,7 +11652,8 @@ public class Main extends Activity {
         }
         if (topSpeedTv != null) topSpeedTv.setText((ok ? String.valueOf(Math.round(kmh < 2 ? 0 : v)) : "--") + " " + (useMph() ? "mph" : "km/h"));
         int gs = ok ? 0 : gpsState();
-        gpsTv.setText(fromObd ? "OBD" : ok ? "GPS" : I18n.t(gs == 1 ? "Sin permiso" : gs == 2 ? "GPS apagado" : "Buscando GPS"));
+        boolean phoneGps = ok && SystemClock.elapsedRealtime() - phoneGpsAt < 5000 && SystemClock.elapsedRealtime() - lastOwnFix > 4000;   // CR-V
+        gpsTv.setText(fromObd ? "OBD" : ok ? (phoneGps ? I18n.t("GPS del celular") : "GPS") : I18n.t(gs == 1 ? "Sin permiso" : gs == 2 ? "GPS apagado" : "Buscando GPS"));
         gpsDot.setBackground(round(ok ? 0xFF3DDC84 : MUTED, 4));
         updateMapTag();
     }

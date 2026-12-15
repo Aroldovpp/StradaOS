@@ -131,6 +131,7 @@ final class Relay {
         running = true;
         logLine("relay started");
         listenerReady();
+        ui.post(new Runnable() { public void run() { startGps(); } });
         Thread t = new Thread(new Runnable() { public void run() { loop(); } }, "relay");
         t.setDaemon(true);
         t.start();
@@ -138,6 +139,7 @@ final class Relay {
 
     synchronized void stop() {
         running = false;
+        ui.post(new Runnable() { public void run() { stopGps(); } });
         if (bt != null) bt.close();
         if (wifi != null) wifi.close();
         bt = wifi = null;
@@ -554,6 +556,43 @@ final class Relay {
         }
     }
 
+    // ───────────────────────── phone GPS → stereo (the stereo's own GPS is often weak) ─────────────────────────
+    volatile int locSent;
+    volatile String gpsStatus = "off";
+    private android.location.LocationListener gps;
+
+    void startGps() {
+        if (gps != null) return;
+        if (ctx.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) { gpsStatus = "location permission missing"; return; }
+        try {
+            android.location.LocationManager lm = (android.location.LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE);
+            gps = new android.location.LocationListener() {
+                @Override public void onLocationChanged(android.location.Location l) {
+                    if (bt == null && wifi == null) { gpsStatus = "fix ok (not connected)"; return; }
+                    try {
+                        JSONObject o = new JSONObject().put("t", "loc").put("lat", l.getLatitude()).put("lon", l.getLongitude());
+                        if (l.hasAccuracy()) o.put("acc", l.getAccuracy());
+                        if (l.hasSpeed()) o.put("spd", l.getSpeed());
+                        if (l.hasBearing()) o.put("brg", l.getBearing());
+                        sendAll(o.toString());
+                        locSent++;
+                        gpsStatus = "sending (±" + Math.round(l.getAccuracy()) + " m)";
+                    } catch (Throwable ignored) { }
+                }
+                @Override public void onStatusChanged(String p, int st, Bundle e) { }
+                @Override public void onProviderEnabled(String p) { }
+                @Override public void onProviderDisabled(String p) { gpsStatus = "phone location is off"; }
+            };
+            lm.requestLocationUpdates(android.location.LocationManager.GPS_PROVIDER, 1000, 0, gps, Looper.getMainLooper());
+            gpsStatus = "waiting for a fix";
+        } catch (Throwable e) { gps = null; gpsStatus = "error: " + e.getMessage(); }
+    }
+
+    void stopGps() {
+        try { if (gps != null) ((android.location.LocationManager) ctx.getSystemService(Context.LOCATION_SERVICE)).removeUpdates(gps); } catch (Throwable ignored) { }
+        gps = null;
+    }
+
     // ───────────────────────── Google Maps / Waze (navigation notification) ─────────────────────────
 
     private String navKey, navApp, navTitle, navText;
@@ -686,6 +725,7 @@ final class Relay {
             + "\n  Bluetooth: " + btStatus
             + "\n  Wi-Fi: " + wifiStatus
             + "\nSpotify: " + mediaStatus + " (" + sentMedia + " sent, " + artSent + " covers)"
+            + "\nPhone GPS: " + gpsStatus + " (" + locSent + " sent)"
             + "\nDirections: " + navStatus + " (" + sentNav + " sent)"
             + "\nButtons pressed on the stereo: " + cmds
             + (lastErr != null ? "\nLast error: " + lastErr : "")

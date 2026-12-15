@@ -2465,3 +2465,4 @@ Enviado al celular	Sent to the phone
 El celular no está conectado (StradaOS Companion)	The phone isn't connected (StradaOS Companion)
 Bordes de color	Colored borders
 Un borde fino con brillo suave: cian en el mapa y verde en la música (diseño clásico)	A thin border with a soft glow: cyan on the map, green on the music (classic layout)
+GPS del celular	Phone GPS

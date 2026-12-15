@@ -43,7 +43,10 @@ final class CompanionLink {
     interface Listener {
         void onPhoneMedia(NowPlaying.Track t);
         void onPhoneNav(String app, String title, String text, Bitmap icon, boolean end);
+        void onPhoneLoc(android.location.Location l);
     }
+    static volatile long locAt;
+    static volatile int locCount;
     static volatile Listener listener;
 
     // ── diagnostics («Check music sources») ──
@@ -238,6 +241,21 @@ final class CompanionLink {
             if (l != null) l.onPhoneMedia(tr);
             return;
         }
+        if ("loc".equals(t)) {
+            android.location.Location l = new android.location.Location("phone");
+            l.setLatitude(o.optDouble("lat"));
+            l.setLongitude(o.optDouble("lon"));
+            if (o.has("acc")) l.setAccuracy((float) o.optDouble("acc"));
+            if (o.has("spd")) l.setSpeed((float) o.optDouble("spd"));
+            if (o.has("brg")) l.setBearing((float) o.optDouble("brg"));
+            l.setTime(System.currentTimeMillis());
+            if (android.os.Build.VERSION.SDK_INT >= 17) l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+            locAt = SystemClock.elapsedRealtime();
+            locCount++;
+            Listener li = listener;
+            if (li != null) li.onPhoneLoc(l);
+            return;
+        }
         if ("nav".equals(t)) {
             boolean end = o.optBoolean("end", false);
             String app = s(o, "app"), title = s(o, "title"), text = s(o, "text");
@@ -285,6 +303,7 @@ final class CompanionLink {
             + "\n  Bluetooth: " + btState
             + "\n  Wi-Fi: " + tcpState + " · discovery: " + udpState
             + "\n  Song from phone: " + lastMedia + " (" + mediaCount + " updates, last " + age(mediaAt) + ")"
+            + "\n  Phone GPS: " + locCount + " fixes, last " + age(locAt)
             + "\n  Next turn from phone: " + lastNav + " (" + navCount + " updates, last " + age(navAt) + ")"
             + (lastErr != null ? "\n  Last error: " + lastErr : "");
     }

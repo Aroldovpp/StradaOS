@@ -57,7 +57,7 @@ public class MainActivity extends Activity {
         hint.setTextSize(12);
         hint.setText("If Android says \"Restricted setting\": Settings → Apps → StradaOS Companion → ⋮ → Allow restricted settings, then try again.");
         l.addView(hint);
-        button(l, "2. Allow Bluetooth and notifications", new View.OnClickListener() { public void onClick(View v) { askPerms(); } });
+        button(l, "2. Allow Bluetooth, location and notifications", new View.OnClickListener() { public void onClick(View v) { askPerms(); } });
         button(l, "3. Pick your stereo (paired Bluetooth device)", new View.OnClickListener() { public void onClick(View v) { pickStereo(); } });
         button(l, "4. Start relay (automatic from now on) / Stop", new View.OnClickListener() { public void onClick(View v) {
             Relay r = Relay.get(MainActivity.this);
@@ -104,6 +104,7 @@ public class MainActivity extends Activity {
 
     private void askPerms() {
         List<String> want = new ArrayList<String>();
+        want.add(Manifest.permission.ACCESS_FINE_LOCATION);   // phone GPS for the stereo's map
         if (Build.VERSION.SDK_INT >= 31) want.add(Manifest.permission.BLUETOOTH_CONNECT);
         if (Build.VERSION.SDK_INT >= 33) want.add(Manifest.permission.POST_NOTIFICATIONS);
         if (!want.isEmpty()) requestPermissions(want.toArray(new String[0]), 1);
