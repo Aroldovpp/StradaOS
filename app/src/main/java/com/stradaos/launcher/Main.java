@@ -1401,7 +1401,11 @@ public class Main extends Activity {
                 else if ("crv-marker-preview".equals(v)) markerPreview();
                 else if ("crv-home".equals(v)) { closeSettings(); rebuild(); }
                 else if (v.startsWith("crv-backup-save:")) {
-                    File f = Backup.save(Main.this, Backup.primary(), v.substring(16), Backup.build(Main.this));
+                    String json = Backup.build(Main.this);
+                    File f = Backup.save(Main.this, Backup.primary(), v.substring(16), json);
+                    // copia interna para que la prueba la lea con run-as (Android 11 esconde Android/data al shell)
+                    java.io.FileOutputStream fo = new java.io.FileOutputStream(new File(getFilesDir(), "crv-test-sample.json"));
+                    try { fo.write(json.getBytes("UTF-8")); } finally { fo.close(); }
                     Guard.log("PRUEBA crv-copia guardada: " + f);
                 }
                 else if (v.startsWith("crv-backup-restore:")) {

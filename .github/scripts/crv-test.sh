@@ -148,7 +148,7 @@ adb shell input keyevent 4; sleep 1
 go crv-backup-save:StradaOS-backup-crv-sample.json 5
 SAMPLE=$(logs | grep "PRUEBA crv-copia guardada" | tail -1 | sed 's/.*guardada: //')
 # Android 11 hides Android/data from the shell: read it as the app
-adb exec-out run-as $PKG cat "$SAMPLE" > $OUT/StradaOS-backup-crv-sample.json 2>/dev/null
+adb exec-out run-as $PKG cat files/crv-test-sample.json > $OUT/StradaOS-backup-crv-sample.json 2>/dev/null
 check "sample backup written ($SAMPLE)" '[ -n "$SAMPLE" ] && [ -s $OUT/StradaOS-backup-crv-sample.json ] && grep -q "\"app\"" $OUT/StradaOS-backup-crv-sample.json'
 check "sample backup contains the marker PNG" 'grep -q "\"marker\"" $OUT/StradaOS-backup-crv-sample.json'
 check "sample backup contains the car photo" 'grep -q "\"photo\"" $OUT/StradaOS-backup-crv-sample.json'
@@ -156,7 +156,8 @@ BEFORE=$(state)
 adb uninstall $PKG >/dev/null; adb install -g new.apk | tail -1
 go saltar 15; go idioma:en 5
 adb push $OUT/StradaOS-backup-crv-sample.json /data/local/tmp/restore-test.json >/dev/null; adb shell chmod 644 /data/local/tmp/restore-test.json
-go crv-backup-restore:/data/local/tmp/restore-test.json 8
+adb shell run-as $PKG cp /data/local/tmp/restore-test.json files/restore-test.json
+go crv-backup-restore:/data/data/$PKG/files/restore-test.json 8
 check "restore into a clean install reports no error" 'logs | grep "PRUEBA crv-copia restaurada" | tail -1 | grep -q "error=null"'
 AFTER=$(state)
 for f in voz= marcador= bordes= spotify= nombre=; do
@@ -166,9 +167,10 @@ check "restore brings back the car photo" 'adb shell run-as $PKG ls files/car_cu
 go crv-home 6; shot 09-after-restore
 if [ -f sample-prev.json ]; then
   adb push sample-prev.json /data/local/tmp/restore-prev.json >/dev/null; adb shell chmod 644 /data/local/tmp/restore-prev.json
-  go crv-backup-restore:/data/local/tmp/restore-prev.json 8
+  adb shell run-as $PKG cp /data/local/tmp/restore-prev.json files/restore-prev.json
+  go crv-backup-restore:/data/data/$PKG/files/restore-prev.json 8
   check "the test backup saved by the previous release restores" 'logs | grep "PRUEBA crv-copia restaurada" | tail -1 | grep -q "error=null"'
-  go crv-backup-restore:/data/local/tmp/restore-test.json 6
+  go crv-backup-restore:/data/data/$PKG/files/restore-test.json 6
 else note "no saved test backup from a previous release yet (first run)"; fi
 
 # ───────── 7. Spotify card with a stand-in Spotify (title, square cover, controls, late cover) ─────────
@@ -213,12 +215,14 @@ if echo "$LINK" | grep -q "Wi-Fi"; then
   check "interruption: card keeps the song (not «X-Car» or empty)" 'echo "$D" | grep -q "titulo=Song Four"'
   sleep 8
   check "after the interruption: right song and cover" 'state | grep -q "titulo=Song Four .*#fffdd835"'
-  # share from Google Maps (send to stereo mode) → preview on the stereo
+  # share from Google Maps (send to stereo mode) → preview on the stereo. On one test device StradaOS has to be
+  # in front (in the car it's the stereo's own screen)
+  go crv-home 3
   adb shell am start -n $COMP/$COMP.ShareActivity -a android.intent.action.SEND -t text/plain \
     --es android.intent.extra.TEXT "'Talbot Health Center
 219 S Washington St, Easton, MD 21601
 https://www.google.com/maps/place/x/@38.77,-76.08,17z/data=!3d38.7741!4d-76.0765'" >/dev/null
-  sleep 6; dumpui; shot 13-share-preview
+  sleep 5; adb shell am start -n $ACT >/dev/null; sleep 3; dumpui; shot 13-share-preview
   check "Google Maps share shows the preview on StradaOS" '[ -n "$(find_text "Talbot Health Center")" ]'
   check "preview shows the full address" 'grep -q "219 S Washington St, Easton, MD 21601" $OUT/ui.xml'
   adb shell input keyevent 4
