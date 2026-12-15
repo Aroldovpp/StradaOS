@@ -13,8 +13,8 @@ android {
         applicationId 'com.stradaos.crv.companion'
         minSdk 26
         targetSdk 34
-        versionCode 1
-        versionName '0.1-crv'
+        versionCode 2
+        versionName '0.2-crv'
     }
 
     signingConfigs {

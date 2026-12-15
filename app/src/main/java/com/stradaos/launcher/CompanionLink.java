@@ -261,6 +261,20 @@ final class CompanionLink {
         return true;
     }
 
+    /** CR-V: start a route ON THE PHONE (Google Maps or Waze), so Android Auto shows it and the turn banner comes back here. */
+    static boolean navTo(String app, String query, String label) {
+        final List<Conn> copy;
+        synchronized (conns) { copy = new ArrayList<Conn>(conns); }
+        if (copy.isEmpty()) return false;
+        final String line;
+        try {
+            line = new JSONObject().put("t", "navto").put("app", app).put("q", query).put("label", label == null ? "" : label).toString();
+        } catch (Throwable e) { return false; }
+        startThread(new Runnable() { public void run() { for (Conn k : copy) k.send(line); } }, "comp-navto");
+        lastNav = "asked the phone to navigate to " + (label != null && label.length() > 0 ? label : query) + " (" + app + ")";
+        return true;
+    }
+
     private static String age(long at) {
         return at == 0 ? "never" : ((SystemClock.elapsedRealtime() - at) / 1000) + " s ago";
     }

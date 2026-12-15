@@ -178,6 +178,9 @@ final class Relay {
                         if ("cmd".equals(o.optString("t"))) {
                             final String c = o.optString("c");
                             ui.post(new Runnable() { public void run() { command(c); } });
+                        } else if ("navto".equals(o.optString("t"))) {
+                            final String app = o.optString("app"), q = o.optString("q"), label = o.optString("label");
+                            ui.post(new Runnable() { public void run() { navTo(app, q, label); } });
                         }
                     } catch (Throwable ignored) { }
                 }
@@ -276,6 +279,38 @@ final class Relay {
 
     // ───────────────────────── Spotify (media session) ─────────────────────────
 
+    volatile int artSent;
+    private volatile String uriArtKey;
+    private volatile Bitmap uriArt;
+    private volatile String loadingKey;
+
+    /** Cover from a content:// or https:// link (some apps send only that). Sent with its own song when ready. */
+    private void loadArt(final String key, final String uri) {
+        if (key.equals(loadingKey)) return;
+        loadingKey = key;
+        new Thread(new Runnable() { public void run() {
+            Bitmap b = null;
+            try {
+                java.io.InputStream in;
+                if (uri.startsWith("http")) {
+                    java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(uri).openConnection();
+                    c.setConnectTimeout(6000);
+                    c.setReadTimeout(8000);
+                    in = c.getInputStream();
+                } else in = ctx.getContentResolver().openInputStream(android.net.Uri.parse(uri));
+                try { b = android.graphics.BitmapFactory.decodeStream(in); } finally { in.close(); }
+            } catch (Throwable e) { logLine("cover link failed: " + e.getMessage()); }
+            final Bitmap fb = b;
+            ui.post(new Runnable() { public void run() {
+                loadingKey = null;
+                if (fb == null) return;
+                uriArtKey = key;
+                uriArt = fb;
+                sendMedia(false);   // goes out only if that song is still the one playing (the key includes the title)
+            }});
+        }}, "cover").start();
+    }
+
     private MediaSessionManager msm;
     private MediaController ctl;
     private String lastArtKey;
@@ -351,6 +386,15 @@ final class Relay {
                     art = m.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART);
                     if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_ART);
                     if (art == null) art = m.getBitmap(MediaMetadata.METADATA_KEY_DISPLAY_ICON);
+                    // only a link to the cover (no picture yet): load it in the background, then send it
+                    if (art == null) {
+                        String uri = m.getString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI);
+                        if (uri == null) uri = m.getString(MediaMetadata.METADATA_KEY_ART_URI);
+                        if (uri == null) uri = m.getString(MediaMetadata.METADATA_KEY_DISPLAY_ICON_URI);
+                        String k = title + "|" + artist;
+                        if (uri != null && k.equals(uriArtKey) && uriArt != null) art = uriArt;
+                        else if (uri != null) loadArt(k, uri);
+                    }
                 }
                 o.put("title", title);
                 o.put("artist", artist);
@@ -364,12 +408,16 @@ final class Relay {
                     if (pos >= 0) o.put("pos", pos);
                 }
                 o.put("playing", pl);
-                String key = title + "|" + artist;
+                // The cover is sent whenever the PICTURE changes for this song, not only when the title changes: Spotify
+                // usually sends the title first and the artwork a moment later (that late artwork used to be dropped
+                // until the relay restarted). The picture always travels in the same message as its title, so a late
+                // cover can't land on the wrong song.
+                String key = title + "|" + artist + "|" + (art == null ? "none" : artSig(art));
                 if (!key.equals(lastArtKey)) {
-                    // the cover only when the song changes (or a link just came up): small JPEG
                     String b64 = art != null ? jpeg(art, 320) : "";
                     o.put("art", b64);
                     lastArtKey = key;
+                    artSent++;
                 }
                 mediaStatus = label(c.getPackageName()) + ": «" + title + "» — " + artist + (pl ? " · playing" : " · paused")
                     + (art != null ? " · has cover" : " · no cover");
@@ -388,6 +436,33 @@ final class Relay {
         else if ("prev".equals(c)) tc.skipToPrevious();
         else if (playing(m)) tc.pause();
         else tc.play();
+    }
+
+    /**
+     * The stereo's «Where to?» → start the route here on the phone. Android Auto (X-Car) shows it and the next-turn
+     * banner goes back to StradaOS. Android only lets a background app open another app if «Appear on top» is allowed.
+     */
+    private void navTo(String app, String q, String label) {
+        if (q == null || q.length() == 0) return;
+        boolean coords = q.matches("-?\\d+(\\.\\d+)?,-?\\d+(\\.\\d+)?");
+        String enc = android.net.Uri.encode(q);
+        String[] tries = "waze".equals(app)
+            ? new String[]{coords ? "https://waze.com/ul?ll=" + enc + "&navigate=yes" : "https://waze.com/ul?q=" + enc + "&navigate=yes"}
+            : new String[]{"google.navigation:q=" + enc};
+        String pkg = "waze".equals(app) ? WAZE : GMAPS;
+        boolean overlay = Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(ctx);
+        for (String u : tries) {
+            try {
+                ctx.startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(u))
+                    .setPackage(pkg).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK));
+                logLine("stereo asked for a route to " + (label != null && label.length() > 0 ? label : q) + " in " + label(pkg)
+                    + (overlay ? "" : " — «Appear on top» is OFF: Android may block it"));
+                navStatus = "route requested: " + (label != null && label.length() > 0 ? label : q);
+                return;
+            } catch (Throwable e) {
+                logLine("couldn't open " + label(pkg) + ": " + e.getMessage());
+            }
+        }
     }
 
     // ───────────────────────── Google Maps / Waze (navigation notification) ─────────────────────────
@@ -476,6 +551,16 @@ final class Relay {
         } catch (Throwable e) { return pkg; }
     }
 
+    /** Fingerprint of the picture itself (8×8 thumbnail): same cover = same value, even as a new Bitmap object. */
+    private static String artSig(Bitmap b) {
+        try {
+            Bitmap t = Bitmap.createScaledBitmap(b, 8, 8, true);
+            int[] px = new int[64];
+            t.getPixels(px, 0, 8, 0, 0, 8, 8);
+            return b.getWidth() + "x" + b.getHeight() + ":" + java.util.Arrays.hashCode(px);
+        } catch (Throwable e) { return "?"; }
+    }
+
     private static Bitmap scale(Bitmap b, int max) {
         int w = b.getWidth(), h = b.getHeight();
         if (w <= max && h <= max) return b;
@@ -499,10 +584,11 @@ final class Relay {
     String report() {
         return "StradaOS Companion " + Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE
             + "\nRelay: " + (running ? "ON" : "off") + " · notification access: " + (PhoneListener.connected ? "connected" : "NOT connected")
+            + " · appear on top: " + (Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(ctx) ? "allowed" : "NOT allowed")
             + "\nConnected to the stereo: " + (via() != null ? "YES via " + via() : "no")
             + "\n  Bluetooth: " + btStatus
             + "\n  Wi-Fi: " + wifiStatus
-            + "\nSpotify: " + mediaStatus + " (" + sentMedia + " sent)"
+            + "\nSpotify: " + mediaStatus + " (" + sentMedia + " sent, " + artSent + " covers)"
             + "\nDirections: " + navStatus + " (" + sentNav + " sent)"
             + "\nButtons pressed on the stereo: " + cmds
             + (lastErr != null ? "\nLast error: " + lastErr : "")

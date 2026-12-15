@@ -3752,7 +3752,7 @@ public class Main extends Activity {
             bg.setStroke(Math.max(1, (int) (1.5f * s)), pl[0] == null ? RED : 0x40FFFFFF);
             b.setBackground(bg);
             b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
-                if (pl[0] == null) openNavSearch(); else navigateSavedSlot(pl[0], pl[1]);
+                if (pl[0] == null) openNavSearch(); else goSavedPlace(pl[0], pl[1]);
             }});
             place(panel, b, x, y, pillW, h);
             x += pillW + gap;
@@ -4274,6 +4274,7 @@ public class Main extends Activity {
         sourceTv.setPadding(0, 0, (int) (4 * s), 0);   // la última letra en negrita se recortaba en Android 11
         place(card, sourceTv, 70, 14, audW - 88, 18);   // ancho de sobra: en Android 11 «BLUETOOTH» salía cortado
         playerArt = new PlayerArt(this, s, asset("ic/music_note.png"));
+        float barY = -1;   // CR-V: dónde va la barra de avance de la carátula cuadrada (-1 = sin barra)
         // Tarjeta alta (barra lateral): diseño vertical que llena el alto en vez de dejar espacio vacío (Andrés, Picanto)
         tallPlayer = cardH - 380 >= 60 || shortVertical;   // vertical bajo: el mismo diseño, calculado con el alto real
         final View prev, play, next;
@@ -4322,7 +4323,10 @@ public class Main extends Activity {
             place(card, artistTv, 18, ya, audW - 36, 20);
             timePosTv = tv("", 13, MUTED, false);
             timePosTv.setGravity(Gravity.CENTER_HORIZONTAL);
-            place(card, timePosTv, 18, yt, audW - 36, 18);
+            if (squareCover()) {   // CR-V: barra de avance y debajo el tiempo
+                barY = yt - 2;
+                place(card, timePosTv, 18, yt + 8, audW - 36, 18);
+            } else place(card, timePosTv, 18, yt, audW - 36, 18);
             prev = circleIcon("skip_previous", bs, bs / 2, BTN);
             play = circleIcon("play_arrow", ps, ps * 0.47f, RED);
             next = circleIcon("skip_next", bs, bs / 2, BTN);
@@ -4342,7 +4346,10 @@ public class Main extends Activity {
         place(card, artistTv, 14, 240 + dy, audW - 28, 22);
         timePosTv = tv("", 12, MUTED, false);
         timePosTv.setGravity(Gravity.CENTER);
-        place(card, timePosTv, 14, 264 + dy, audW - 28, 20);
+        if (squareCover()) {   // CR-V: barra de avance y debajo el tiempo
+            barY = 262 + dy;
+            place(card, timePosTv, 14, 272 + dy, audW - 28, 18);
+        } else place(card, timePosTv, 14, 264 + dy, audW - 28, 20);
         // botones más grandes (antes 52/64): se tocan mejor con el carro en marcha
         prev = circleIcon("skip_previous", 60, 30, BTN);
         play = circleIcon("play_arrow", 74, 36, RED);
@@ -4350,6 +4357,13 @@ public class Main extends Activity {
         place(card, prev, 20 + dx, 300 + dy, 60, 60);
         place(card, play, 87 + dx, 293 + dy, 74, 74);
         place(card, next, 168 + dx, 300 + dy, 60, 60);
+        }
+        // CR-V: carátula cuadrada grande (esquinas apenas redondas) y, en vez del anillo, una barra de avance
+        faroBar = null;
+        if (barY >= 0) {
+            playerArt.setTile(INNER, 0.07f);
+            faroBar = new Faro.Timeline(this, s, BTN, RED);
+            place(card, faroBar, 22, barY, audW - 44, 12);
         }
         playIc = (ImageView) ((FrameLayout) play).getChildAt(0);
         final View.OnClickListener goPrev = mediaClick(KeyEvent.KEYCODE_MEDIA_PREVIOUS), goNext = mediaClick(KeyEvent.KEYCODE_MEDIA_NEXT);
@@ -10318,6 +10332,10 @@ public class Main extends Activity {
     /** Con qué se navega: «internal», «gmaps» o «waze» (lo último elegido; si no, según la app de navegación). */
     private String destTarget() {
         String t = prefs.getString("dest_app", null);
+        boolean phone = CompanionLink.connected();
+        // CR-V: con el companion conectado, de fábrica la ruta va al celular (Android Auto la muestra; una sola ruta)
+        if (t == null && phone) t = "phone_gmaps";
+        if (t != null && t.startsWith("phone_")) return phone ? t : "internal";
         if (t == null) {
             String nav = pkgOf(prefs.getString("nav_app", null));
             t = PKG_WAZE.equals(nav) ? "waze" : PKG_GMAPS.equals(nav) ? "gmaps" : "internal";
@@ -10331,6 +10349,7 @@ public class Main extends Activity {
 
     /** Lo que hace falta para buscar y navegar con esa opción, en una línea clara. */
     private String destNote(String target) {
+        if (target.startsWith("phone_")) return I18n.t("La ruta empieza en tu celular y Android Auto (X-Car) la muestra. La próxima maniobra sale aquí, en el mapa. No abre nada en esta pantalla ni crea otra ruta.");
         if ("gmaps".equals(target)) return I18n.t("Google Maps busca el lugar y da las indicaciones en su app (necesita internet). No se ven en el mapa de StradaOS.");
         if ("waze".equals(target)) return I18n.t("Waze busca el lugar y da las indicaciones en su app (necesita internet). Si Waze muestra varios resultados, toca el correcto. No se ven en el mapa de StradaOS.");
         if (!prefs.getBoolean("map_live", true)) return I18n.t("La navegación de StradaOS necesita el mapa en vivo: actívalo en Ajustes → Mapa y clima.");
@@ -10339,6 +10358,17 @@ public class Main extends Activity {
         if (net) return I18n.t("Las indicaciones salen en el mapa de StradaOS, con voz. Buscar y calcular la ruta usa internet.") + gps;
         if (file) return I18n.t("Sin internet: busca en el mapa sin conexión que descargaste y la ruta es aproximada.") + gps;
         return I18n.t("Sin internet y sin mapa descargado no se puede buscar. Activa el hotspot del celular o descarga el mapa de tu estado en Ajustes → Mapa y clima → Mapa sin conexión.");
+    }
+
+    /** CR-V: Casa / Trabajo de la barra: al celular si esa es la opción elegida y está conectado; si no, la navegación de StradaOS. */
+    private void goSavedPlace(String key, String label) {
+        String t = destTarget();
+        Nav.Place p = Nav.savedPlace(this, key);
+        if (p != null && t.startsWith("phone_")) {
+            String q = String.format(java.util.Locale.US, "%.6f,%.6f", p.lat, p.lon);
+            if (CompanionLink.navTo("phone_waze".equals(t) ? "waze" : "gmaps", q, p.name)) { toast("Enviado al celular"); return; }
+        }
+        navigateSavedSlot(key, label);
     }
 
     /** CR-V: buscador del mapa de los temas Faro, Carbono, Cards y Cockpit. Sin permiso o con la ubicación apagada, primero eso. */
@@ -10365,9 +10395,13 @@ public class Main extends Activity {
         wrap.addView(with);
         final List<String> keys = new ArrayList<String>();
         final List<String> names = new ArrayList<String>();
+        if (CompanionLink.connected()) {   // CR-V: en el celular (Android Auto)
+            keys.add("phone_gmaps"); names.add(I18n.t("Celular · Maps"));
+            keys.add("phone_waze"); names.add(I18n.t("Celular · Waze"));
+        }
         if (prefs.getBoolean("map_live", true)) { keys.add("internal"); names.add("StradaOS"); }
-        if (installed(PKG_GMAPS)) { keys.add("gmaps"); names.add("Google Maps"); }
-        if (installed(PKG_WAZE)) { keys.add("waze"); names.add("Waze"); }
+        if (installed(PKG_GMAPS)) { keys.add("gmaps"); names.add(I18n.t("Maps aquí")); }
+        if (installed(PKG_WAZE)) { keys.add("waze"); names.add(I18n.t("Waze aquí")); }
         if (keys.isEmpty()) { keys.add("internal"); names.add("StradaOS"); }
         if (!keys.contains(target[0])) target[0] = keys.get(0);
         LinearLayout pills = new LinearLayout(this);
@@ -10433,6 +10467,11 @@ public class Main extends Activity {
     private void goToDestination(String query, String target) {
         final String q = query == null ? "" : query.trim();
         if (q.length() == 0) { toast("Escribe una dirección o lugar"); return; }
+        if (target.startsWith("phone_")) {
+            if (CompanionLink.navTo("phone_waze".equals(target) ? "waze" : "gmaps", q, q)) toast("Enviado al celular");
+            else toast("El celular no está conectado (StradaOS Companion)");
+            return;
+        }
         if ("gmaps".equals(target) || "waze".equals(target)) {
             if (openDestinationIn(target, q)) return;
             toast("No se pudo abrir la app de navegación");
@@ -11614,6 +11653,9 @@ public class Main extends Activity {
         };
     }
 
+    /** CR-V: Ajustes → Música → «Carátula cuadrada» (de fábrica sí). */
+    private boolean squareCover() { return prefs.getBoolean("cover_square", true); }
+
     // ── CR-V: «Preferir Spotify» (Ajustes → Música) ──
 
     /** CR-V: 0 la fuente preferida, 1 la otra (celular por X-Car / Spotify de la pantalla), 2 cualquier otra. */
@@ -11793,6 +11835,9 @@ public class Main extends Activity {
             renderTrack();
             return;
         }
+        // CR-V: X-Car con la misma canción pero sin carátula no borra la que ya mandó el celular
+        if (!"ph".equals(t.origin) && t.artSet && t.art == null && "ph".equals(curOrigin) && curArt != null
+                && t.title != null && sameTitle(t.title, curTitle)) t.artSet = false;
         // si lo del celular se borra y la tarjeta muestra otra fuente, no se toca
         if ("ph".equals(t.origin) && t.clear && curOrigin != null && !"ph".equals(curOrigin)) return;
         // CR-V «Preferir Spotify»: mientras suena la fuente preferida (celular por X-Car o Spotify de la pantalla), otra de
@@ -15588,6 +15633,10 @@ public class Main extends Activity {
                     if (mediaWatcher != null) try { mediaWatcher.start(); } catch (Throwable ignored) { }
                     showSettings(settingsCat);
                 }});
+        toggle(ma, "Carátula cuadrada", "Tarjeta de audio del diseño clásico: carátula cuadrada grande y barra de avance debajo (si no, el círculo con el anillo)",
+            squareCover(), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("cover_square", i == 1).apply(); rebuild(); showSettings(settingsCat);
+            }});
         LinearLayout c = section(body, "Pista en reproducción");
         // Play pide que la accesibilidad sea solo para personas con discapacidad: en esa versión no va (manifiesto de Play)
         if (!Canal.PLAY) row(c, "Carátula de Android Auto", "Lee la notificación de Open Headunit (accesibilidad)", NotifArt.running ? "Activada" : "Desactivada",

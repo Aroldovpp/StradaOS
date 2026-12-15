@@ -2454,3 +2454,12 @@ Conectado por {}	Connected via {}
 Recibe la canción de Spotify y la próxima maniobra de Maps / Waze desde la app del celular, por Bluetooth o Wi-Fi	Receives the Spotify song and the next Maps / Waze turn from the phone app, over Bluetooth or Wi-Fi
 Se activa al reiniciar StradaOS	Takes effect after restarting StradaOS
 Se desactiva al reiniciar StradaOS	Turns off after restarting StradaOS
+Carátula cuadrada	Square cover
+Tarjeta de audio del diseño clásico: carátula cuadrada grande y barra de avance debajo (si no, el círculo con el anillo)	Classic layout's audio card: a large square cover with a progress bar below it (otherwise the circle with the ring)
+La ruta empieza en tu celular y Android Auto (X-Car) la muestra. La próxima maniobra sale aquí, en el mapa. No abre nada en esta pantalla ni crea otra ruta.	The route starts on your phone and Android Auto (X-Car) shows it. The next turn appears here on the map. Nothing opens on this screen and no second route is created.
+Celular · Maps	Phone · Maps
+Celular · Waze	Phone · Waze
+Maps aquí	Maps here
+Waze aquí	Waze here
+Enviado al celular	Sent to the phone
+El celular no está conectado (StradaOS Companion)	The phone isn't connected (StradaOS Companion)

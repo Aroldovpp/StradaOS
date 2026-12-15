@@ -44,14 +44,21 @@ public class PlayerArt extends View {
 
     /** Tema Faro: carátula cuadrada con esquinas redondas que llena la vista, sin anillo (el avance va aparte). */
     private boolean tile;
+    private float tileK = 0.18f;   // CR-V: radio de las esquinas (fracción del lado)
     void setTile(int fill) {
         tile = true;
         bg.setColor(fill);
         invalidate();
     }
 
+    /** CR-V: carátula cuadrada grande con las esquinas apenas redondeadas (tarjeta de audio clásica). */
+    void setTile(int fill, float cornerFraction) {
+        tileK = cornerFraction;
+        setTile(fill);
+    }
+
     private void drawTile(Canvas c, float w, float h) {
-        float side = Math.min(w, h), k = side * 0.18f;
+        float side = Math.min(w, h), k = side * tileK;
         box.set((w - side) / 2, (h - side) / 2, (w + side) / 2, (h + side) / 2);
         if (bitmap != null && !bitmap.isRecycled()) {
             BitmapShader sh = new BitmapShader(bitmap, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);

@@ -65,6 +65,9 @@ public class MainActivity extends Activity {
             else startForegroundService(new Intent(MainActivity.this, RelayService.class));
             h.postDelayed(tick, 300);
         }});
+        button(l, "5. Allow \"Appear on top\" (so the stereo can start routes here)", new View.OnClickListener() { public void onClick(View v) {
+            startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:" + getPackageName())));
+        }});
         button(l, "Share report", new View.OnClickListener() { public void onClick(View v) {
             Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_SUBJECT, "StradaOS Companion report")
