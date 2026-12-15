@@ -374,7 +374,7 @@ public class LiveMapView extends View {
         deleteOld(new File(c.getCacheDir(), "tiles"));
         deleteOld(new File(c.getCacheDir(), "tiles_v2"));
         bright = c.getSharedPreferences("launcher", 0).getInt("map_bright", 1);
-        grid.setColor(MapStyle.now() == MapStyle.MIDNIGHT ? 0xFF1C1D20 : MapStyle.now() == MapStyle.CLEAN ? 0xFFE4E4E2 : Main.MAP_LIGHT ? 0xFFD5D9E0 : 0xFF22252C);
+        grid.setColor(MapStyle.now() == MapStyle.MIDNIGHT ? (MapStyle.NAVY ? 0xFF18202E : 0xFF1C1D20) : MapStyle.now() == MapStyle.CLEAN ? 0xFFE4E4E2 : Main.MAP_LIGHT ? 0xFFD5D9E0 : 0xFF22252C);
         grid.setStrokeWidth(Math.max(1, s));
         text.setColor(Main.MAP_LIGHT ? 0x99000000 : 0x99FFFFFF);
         text.setTextSize(10 * s);
@@ -2192,7 +2192,7 @@ public class LiveMapView extends View {
             }
         }
         routeOut.setColor(MapStyle.routeEdge(Main.MAP_LIGHT));
-        routeIn.setColor(Main.RED);
+        routeIn.setColor(!Main.MAP_LIGHT && MapStyle.navyNow() ? MapStyle.NAVY_ROUTE : Main.RED);   // CR-V: ruta cian
         c.drawPath(routePath, routeOut);
         c.drawPath(routePath, routeIn);
 

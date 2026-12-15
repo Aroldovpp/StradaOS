@@ -2466,3 +2466,23 @@ El celular no está conectado (StradaOS Companion)	The phone isn't connected (St
 Bordes de color	Colored borders
 Un borde fino con brillo suave: cian en el mapa y verde en la música (diseño clásico)	A thin border with a soft glow: cyan on the map, green on the music (classic layout)
 GPS del celular	Phone GPS
+Lugar del celular: buscando la dirección	Place from your phone: looking up the address
+A {} en línea recta	{} away in a straight line
+Compartido desde Google Maps	Shared from Google Maps
+Buscando voces…	Looking for voices…
+No hay voces instaladas para este idioma	No voices installed for this language
+La de siempre	Default
+Voz	Voice
+Copiloto: tono más grave y una palabra corta antes de cada aviso. Las indicaciones no cambian	Co-pilot: a deeper tone and a short word before each alert. The directions themselves don't change
+Copiloto	Co-pilot
+Silencio	Muted
+Las voces instaladas en esta pantalla. Más voces: instala «Speech Services by Google» desde Play Store	Voices installed on this screen. For more, install “Speech Services by Google” from the Play Store
+Probar voz	Preview voice
+Una indicación de ejemplo con la voz y el estilo elegidos	A sample direction with the chosen voice and style
+calidad muy alta	very high quality
+calidad alta	high quality
+calidad normal	normal quality
+necesita internet	needs internet
+Mapa azul noche	Navy night map
+De noche: base azul marino, autopistas cálidas, parques y agua que se distinguen y la ruta en cian. Apágalo para volver al estilo de noche que elegiste	At night: a navy base, warm highways, parks and water you can tell apart, and a cyan route. Turn it off to go back to the night style you picked
+Azul noche	Navy night

@@ -32,6 +32,14 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".ShareActivity" android:exported="true" android:label="Send to StradaOS"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        </activity>
         <service android:name=".RelayService" android:exported="false"
             android:foregroundServiceType="connectedDevice|location"/>
         <receiver android:name=".AutoStart" android:exported="true">

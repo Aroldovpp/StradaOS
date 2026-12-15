@@ -321,6 +321,10 @@ public class Main extends Activity {
                 public void onPhoneNav(final String app, final String title, final String text, final Bitmap icon, final boolean end) {
                     h.post(new Runnable() { public void run() { showPhoneNav(app, title, text, icon, end); } });
                 }
+                // CR-V: un lugar compartido desde Google Maps en el celular → vista previa con «Ir»
+                public void onPhonePlace(final String name, final String addr, final double lat, final double lon) {
+                    h.post(new Runnable() { public void run() { showSharedPlace(name, addr, lat, lon); } });
+                }
                 // CR-V: GPS del celular cuando el de la pantalla no tiene señal fresca (4 s): el carro sigue moviéndose
                 public void onPhoneLoc(final android.location.Location l) {
                     h.post(new Runnable() { public void run() {
@@ -10370,6 +10374,44 @@ public class Main extends Activity {
         return I18n.t("Sin internet y sin mapa descargado no se puede buscar. Activa el hotspot del celular o descarga el mapa de tu estado en Ajustes → Mapa y clima → Mapa sin conexión.");
     }
 
+    /**
+     * CR-V: vista previa del lugar compartido desde Google Maps: nombre, dirección completa y ciudad, distancia; «Ir» con
+     * la navegación de StradaOS. Sin coordenadas (enlace que no las trae), busca la dirección.
+     */
+    private void showSharedPlace(final String name, final String addr, final double lat, final double lon) {
+        if (Double.isNaN(lat) || Double.isNaN(lon)) {
+            String q = addr != null ? addr : name;
+            if (q == null) return;
+            toast(I18n.t("Lugar del celular: buscando la dirección"));
+            searchNav(q, false, false);
+            return;
+        }
+        final Nav.Place p = new Nav.Place();
+        p.name = name != null ? name : addr != null ? addr : String.format(java.util.Locale.US, "%.5f, %.5f", lat, lon);
+        p.sub = addr;
+        p.lat = lat;
+        p.lon = lon;
+        String dist = "";
+        if (!Double.isNaN(wLat) && !Double.isNaN(wLon)) {
+            float[] d = new float[1];
+            Location.distanceBetween(wLat, wLon, lat, lon, d);
+            boolean mi = useMph();
+            dist = mi ? String.format(java.util.Locale.US, "%.1f mi", d[0] / 1609.34f) : String.format(java.util.Locale.US, "%.1f km", d[0] / 1000f);
+        }
+        String msg = (addr != null && !addr.equals(p.name) ? addr + "\n" : "") + (dist.length() > 0 ? I18n.t("A {} en línea recta").replace("{}", dist) : "");
+        new TB(this, dlg()).raw()
+            .setTitle(p.name)
+            .setMessage(msg.length() > 0 ? msg : I18n.t("Compartido desde Google Maps"))
+            .setPositiveButton(I18n.t("Ir"), new DialogInterface.OnClickListener() {
+                public void onClick(DialogInterface d, int w) {
+                    if (!prefs.getBoolean("map_live", true)) { toast("Activa el mapa en vivo en Ajustes → Mapa y clima"); return; }
+                    startInternalNav(p);
+                }
+            })
+            .setNegativeButton(I18n.t("Cancelar"), null)
+            .show();
+    }
+
     /** CR-V: Casa / Trabajo de la barra: al celular si esa es la opción elegida y está conectado; si no, la navegación de StradaOS. */
     private void goSavedPlace(String key, String label) {
         String t = destTarget();
@@ -11687,6 +11729,35 @@ public class Main extends Activity {
                 h.postDelayed(new Runnable() { public void run() { updatePlayIcon(); } }, 600);
             }
         };
+    }
+
+    /** CR-V: lista de voces instaladas (mejores y sin internet primero); al tocar una, se guarda y se prueba. */
+    private void pickNavVoice() {
+        if (SDK < 21) return;
+        final List<android.speech.tts.Voice> vs = new ArrayList<android.speech.tts.Voice>();
+        toast("Buscando voces…");
+        Nav.listVoices(this, vs, new Runnable() { public void run() {
+            h.post(new Runnable() { public void run() {
+                if (vs.isEmpty()) { toast("No hay voces instaladas para este idioma"); return; }
+                String[] names = new String[vs.size() + 1];
+                names[0] = I18n.t("La de siempre");
+                for (int i = 0; i < vs.size(); i++) {
+                    android.speech.tts.Voice v = vs.get(i);
+                    int q = v.getQuality();
+                    names[i + 1] = v.getName() + "  ·  " + I18n.t(q >= 400 ? "calidad muy alta" : q >= 300 ? "calidad alta" : "calidad normal")
+                        + (v.isNetworkConnectionRequired() ? "  ·  " + I18n.t("necesita internet") : "");
+                }
+                new TB(Main.this, dlg()).raw().setTitle(I18n.t("Voz"))
+                    .setItems(names, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) {
+                        if (w == 0) prefs.edit().remove("nav_voice_name").apply();
+                        else prefs.edit().putString("nav_voice_name", vs.get(w - 1).getName()).apply();
+                        Nav.applyVoice(Main.this);
+                        Nav.preview(Main.this);
+                        showSettings(settingsCat);
+                    }})
+                    .setNegativeButton(I18n.t("Cancelar"), null).show();
+            }});
+        }});
     }
 
     /** CR-V: Ajustes → Música → «Carátula cuadrada» (de fábrica sí). */
@@ -14975,6 +15046,11 @@ public class Main extends Activity {
         row(w, "Ciudad", "Vacío = automática por GPS", manual.length() > 0 ? manual : (weatherNow != null && weatherNow.city != null ? weatherNow.city + " (GPS)" : "Automática"),
             edit("city_manual", "Ciudad (vacío = automática por GPS)", ""));
         LinearLayout mo = section(body, "Mapa");
+        // CR-V: mapa azul noche (como el boceto)
+        toggle(mo, "Mapa azul noche", "De noche: base azul marino, autopistas cálidas, parques y agua que se distinguen y la ruta en cian. Apágalo para volver al estilo de noche que elegiste",
+            prefs.getBoolean("map_navy", true), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("map_navy", i == 1).apply(); MapStyle.navyOn(prefs); LiveMapView.clearTrafficCache(); rebuild(); showSettings(settingsCat);
+            }});
         // CR-V: bordes de color del mapa (cian) y de la música (verde)
         toggle(mo, "Bordes de color", "Un borde fino con brillo suave: cian en el mapa y verde en la música (diseño clásico)",
             prefs.getBoolean("panel_glow", true), new IntCb() { public void on(int i) {
@@ -15049,10 +15125,21 @@ public class Main extends Activity {
         row(nv, "App de navegación preferida", "Se abre con el botón del mapa (Waze, Maps, OsmAnd… o integrada en el mapa)", autoLabel("nav_app", NAV_PKGS, "Toca para elegir"),
             new Runnable() { public void run() { pickFor("nav_app", "Navegación"); } });
         final boolean navIn = "internal".equals(prefs.getString("nav_app", null));
+        // CR-V: voz de navegación: estilo (normal / copiloto / silencio), qué voz y probarla. Siempre a la vista.
+        {
+            boolean on = prefs.getBoolean("nav_voice", true);
+            int sel = !on ? 2 : "copilot".equals(prefs.getString("nav_voice_style", "normal")) ? 1 : 0;
+            segmented(nv, "Voz de navegación", "Copiloto: tono más grave y una palabra corta antes de cada aviso. Las indicaciones no cambian",
+                new String[]{"Normal", "Copiloto", "Silencio"}, sel, new IntCb() { public void on(int i) {
+                    prefs.edit().putBoolean("nav_voice", i != 2).putString("nav_voice_style", i == 1 ? "copilot" : "normal").apply();
+                    Nav.applyVoice(Main.this);
+                    showSettings(settingsCat);
+                }});
+            if (SDK >= 21) row(nv, "Voz", "Las voces instaladas en esta pantalla. Más voces: instala «Speech Services by Google» desde Play Store",
+                prefs.getString("nav_voice_name", I18n.t("La de siempre")), new Runnable() { public void run() { pickNavVoice(); } });
+            row(nv, "Probar voz", "Una indicación de ejemplo con la voz y el estilo elegidos", null, new Runnable() { public void run() { Nav.preview(Main.this); } });
+        }
         if (navIn) {
-            toggle(nv, "Voz de navegación", "Indicaciones paso a paso habladas durante el recorrido", prefs.getBoolean("nav_voice", true), new IntCb() { public void on(int i) {
-                prefs.edit().putBoolean("nav_voice", i == 1).apply(); showSettings(settingsCat);
-            }});
             toggle(nv, "Tráfico en vivo", "Muestra congestión en el mapa y evita trancones (usa clave gratis de TomTom)", prefs.getBoolean("map_traffic", false), new IntCb() { public void on(int i) {
                 prefs.edit().putBoolean("map_traffic", i == 1).apply();
                 LiveMapView.clearTrafficCache();

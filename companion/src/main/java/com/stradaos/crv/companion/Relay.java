@@ -212,7 +212,11 @@ final class Relay {
     private void onLinkUp(final Link l) {
         logLine("connected to the stereo via " + l.via + " — resending song, cover and next turn");
         l.send("{\"t\":\"hello\",\"v\":1,\"device\":" + JSONObject.quote(Build.MANUFACTURER + " " + Build.MODEL) + "}");
-        ui.post(new Runnable() { public void run() { lastArtKey = null; sendMedia(true); resendNav(); } });
+        ui.post(new Runnable() { public void run() {
+            lastArtKey = null; sendMedia(true); resendNav();
+            String pp = pendingPlace;
+            if (pp != null) { pendingPlace = null; sendAll(pp); logLine("sent the place you shared earlier"); }
+        }});
     }
 
     private void reader(final Link l, final InputStream in) {
@@ -554,6 +558,20 @@ final class Relay {
                 logLine("couldn't open " + label(pkg) + ": " + e.getMessage());
             }
         }
+    }
+
+    // ───────────────────────── place shared from Google Maps → stereo preview ─────────────────────────
+    private volatile String pendingPlace;
+
+    /** Sends now if the stereo is connected; otherwise keeps it and sends it when the stereo connects. */
+    boolean sendPlace(String name, String address, double lat, double lon) {
+        try {
+            JSONObject o = new JSONObject().put("t", "place").put("name", name).put("address", address);
+            if (!Double.isNaN(lat) && !Double.isNaN(lon)) o.put("lat", lat).put("lon", lon);
+            if (bt == null && wifi == null) { pendingPlace = o.toString(); return false; }
+            sendAll(o.toString());
+            return true;
+        } catch (Throwable e) { lastErr = "place: " + e; return false; }
     }
 
     // ───────────────────────── phone GPS → stereo (the stereo's own GPS is often weak) ─────────────────────────

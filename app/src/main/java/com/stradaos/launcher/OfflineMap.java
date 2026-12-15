@@ -686,6 +686,21 @@ public class OfflineMap {
             p.minor = p.road[0];
             return p;
         }
+        if (style == MapStyle.MIDNIGHT && !light && MapStyle.NAVY) {
+            // CR-V azul noche (idea de Apple Maps): base azul marino, calles gris azulado más claras que el suelo, avenidas
+            // un poco más claras, autopistas cálidas; parques verdes y agua azul que se distinguen; nombres claros y
+            // un poco más grandes, con halo oscuro
+            Palette p = new Palette();
+            p.tk = 1.12f; p.hk = 1.1f;
+            p.land = 0xFF151B27; p.sea = 0xFF12304A; p.urban = 0xFF18202D; p.green = 0xFF15301F; p.forest = 0xFF132B1D;
+            p.building = 0xFF1E2636; p.rail = 0xFF3B4558; p.text = 0xFFCBD5E3; p.halo = 0xF00B0F17; p.casing = 0xFF0E131C;
+            int[] r = {0xFF283142, 0xFF2B3546, 0xFF2F394B, 0xFF344052, 0xFF344052, 0xFF344052,
+                    0xFF3E4A60, 0xFF4A566D, 0xFF6E5A3A, 0xFF86683C, 0xFF9C7440};
+            p.road = r;
+            lift(p, bright);
+            p.minor = p.road[0];
+            return p;
+        }
         if (style == MapStyle.MIDNIGHT && !light) {
             // Medianoche (noche): casi negro, calles grises, nombres gris claro, sin brillos (idea de Dark Matter)
             Palette p = new Palette();

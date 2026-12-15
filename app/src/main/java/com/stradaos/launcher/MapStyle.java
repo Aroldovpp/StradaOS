@@ -26,7 +26,17 @@ final class MapStyle {
     static final String[] NIGHT_NAMES = {"Clásico", "Medianoche", "Contraste"};
 
     static int day(SharedPreferences p) { return valid(p.getInt("map_style_day", CLASSIC), DAY); }
-    static int night(SharedPreferences p) { return valid(p.getInt("map_style_night", CLASSIC), NIGHT); }
+    static int night(SharedPreferences p) {
+        if (navyOn(p)) return MIDNIGHT;   // CR-V: «Azul noche» usa la ranura de Medianoche con su propio color
+        return valid(p.getInt("map_style_night", CLASSIC), NIGHT);
+    }
+
+    // ── CR-V: «Azul noche», idea de Apple Maps: base azul marino, autopistas cálidas, parques y agua que se distinguen,
+    //    ruta cian. Ajustes → Mapa y clima → «Mapa azul noche» (de fábrica sí). ──
+    static volatile boolean NAVY = true;
+    static boolean navyOn(SharedPreferences p) { NAVY = p.getBoolean("map_navy", true); return NAVY; }
+    static boolean navyNow() { return NAVY && now() == MIDNIGHT; }
+    static final int NAVY_ROUTE = 0xFF22D3EE, NAVY_ROUTE_EDGE = 0xFF0E5566;
 
     private static int valid(int v, int[] opts) {
         for (int o : opts) if (o == v) return v;
@@ -47,7 +57,7 @@ final class MapStyle {
     static int background(boolean light) {
         switch (now()) {
             case CLEAN: return 0xFFF4F4F2;
-            case MIDNIGHT: return 0xFF111214;
+            case MIDNIGHT: return NAVY ? 0xFF101622 : 0xFF111214;
             case CONTRAST: return light ? 0xFFF0EEEA : 0xFF0C0E12;
             default: return light ? 0xFFE8EBF0 : 0xFF15171C;
         }
@@ -103,6 +113,18 @@ final class MapStyle {
             return null;
         }
         float lift = bright <= 0 ? 14 : bright == 1 ? 40 : 64;
+        if (st == MIDNIGHT && NAVY) {
+            // CR-V azul noche: lo de siempre invertido, con algo de color (autopistas cálidas, parques verdes, agua azul),
+            // oscurecido y llevado hacia el azul marino; las calles quedan gris azulado y los nombres claros
+            ColorMatrix m = nightBase();
+            m.postConcat(sat(0.42f));
+            m.postConcat(new ColorMatrix(new float[]{
+                    0.70f, 0, 0, 0, lift * 0.35f + 2f,
+                    0, 0.74f, 0, 0, lift * 0.35f + 8f,
+                    0, 0, 0.86f, 0, lift * 0.35f + 22f,
+                    0, 0, 0, 1, 0}));
+            return m;
+        }
         if (st == MIDNIGHT) {
             // casi negro y sin color (idea de Dark Matter): bordes y nombres grises, sin brillos
             ColorMatrix m = nightBase();
@@ -146,7 +168,7 @@ final class MapStyle {
     /** Fondo de la píldora y los botones del mapa. */
     static int panel(boolean light) {
         switch (now()) {
-            case MIDNIGHT: return 0xEB18191C;
+            case MIDNIGHT: return NAVY ? 0xEB141B27 : 0xEB18191C;
             case CONTRAST: return light ? 0xFFFFFFFF : 0xF5000000;
             default: return light ? 0xF2FFFFFF : 0xEB1C1E23;
         }
@@ -157,12 +179,13 @@ final class MapStyle {
 
     /** Borde oscuro de la ruta. */
     static int routeEdge(boolean light) {
+        if (!light && navyNow()) return NAVY_ROUTE_EDGE;
         if (contrast()) return light ? 0xAA000000 : 0xFF000000;
         if (now() == CLEAN) return 0x55000000;
         return light ? 0x66000000 : 0xCC0D0E11;
     }
 
     static String name(int st) {
-        return st == CLEAN ? "Limpio" : st == MIDNIGHT ? "Medianoche" : st == CONTRAST ? "Contraste" : "Clásico";
+        return st == CLEAN ? "Limpio" : st == MIDNIGHT ? (NAVY ? "Azul noche" : "Medianoche") : st == CONTRAST ? "Contraste" : "Clásico";
     }
 }

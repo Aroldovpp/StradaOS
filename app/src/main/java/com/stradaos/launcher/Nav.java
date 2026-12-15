@@ -76,6 +76,8 @@ public class Nav {
         public String name, sub;
         public double lat, lon;
         public boolean offline;
+        /** CR-V: número de casa del resultado (para poner primero el que coincide con lo escrito). No se guarda. */
+        public transient String house;
     }
 
     public static class Incident {
@@ -210,9 +212,16 @@ public class Nav {
                     } catch (Throwable e) {
                         err = shortErr(e);
                     }
+                    // CR-V: una dirección con número: también Nominatim (tiene otros números de casa) y se juntan
+                    if (out != null && !out.isEmpty() && leadingNumber(q) != null) {
+                        try {
+                            List<Place> nom = searchNominatim(app, q, biasLat, biasLon);
+                            if (nom != null) for (Place p : nom) if (!dupPlace(out, p)) out.add(p);
+                        } catch (Throwable ignored) { }
+                    }
                     if (out == null || out.isEmpty()) {
                         try {
-                            List<Place> nom = searchNominatim(app, q);
+                            List<Place> nom = searchNominatim(app, q, biasLat, biasLon);
                             if (nom != null && !nom.isEmpty()) { out = nom; err = null; }
                             else if (out == null) out = nom;
                         } catch (Throwable e) {
@@ -224,6 +233,7 @@ public class Nav {
                     List<Place> off = searchOfflineMap(q, null, biasLat, biasLon, mph, 10);
                     if (off != null && !off.isEmpty()) { out = off; err = null; }
                 }
+                if (out != null && out.size() > 1) rank(out, q, biasLat, biasLon);   // CR-V
                 final List<Place> fout = out;
                 final String ferr = fout == null ? err : null;
                 UI.post(new Runnable() {
@@ -349,7 +359,7 @@ public class Nav {
     }
 
     private static List<Place> searchPhoton(Context c, String q, double biasLat, double biasLon) throws Exception {
-        StringBuilder url = new StringBuilder("https://photon.komoot.io/api/?limit=6&q=");
+        StringBuilder url = new StringBuilder("https://photon.komoot.io/api/?limit=10&q=");
         url.append(URLEncoder.encode(q, "UTF-8"));
         url.append(photonLang());
         if (!Double.isNaN(biasLat) && !Double.isNaN(biasLon)) {
@@ -377,17 +387,23 @@ public class Nav {
             String name = pr != null ? pr.optString("name", "").trim() : "";
             String street = pr != null ? pr.optString("street", "").trim() : "";
             String num = pr != null ? pr.optString("housenumber", "").trim() : "";
+            // CR-V: en EE. UU., Canadá, Reino Unido y Australia el número va antes de la calle («219 S Washington St»)
+            String cc = pr != null ? pr.optString("countrycode", "").toUpperCase(Locale.US) : "";
+            boolean numFirst = cc.equals("US") || cc.equals("CA") || cc.equals("GB") || cc.equals("AU");
+            String addr = street.length() == 0 ? "" : num.length() == 0 ? street : numFirst ? num + " " + street : street + " " + num;
             if (name.length() == 0 && street.length() > 0) {
-                name = num.length() > 0 ? street + " " + num : street;
+                name = addr;
                 street = "";
             }
             if (name.length() == 0) name = String.format(Locale.US, "%.5f, %.5f", lat, lon);
             StringBuilder sub = new StringBuilder();
-            if (street.length() > 0 && !street.equals(name)) sub.append(num.length() > 0 ? street + " " + num : street);
+            if (street.length() > 0 && !street.equals(name)) sub.append(addr);
             appendPart(sub, pr != null ? firstNonEmpty(pr.optString("city", ""), pr.optString("town", ""), pr.optString("village", ""), pr.optString("county", "")) : "");
             appendPart(sub, pr != null ? pr.optString("state", "") : "");
-            appendPart(sub, pr != null ? pr.optString("country", "") : "");
+            if (numFirst && pr != null) appendPart(sub, pr.optString("postcode", ""));
+            if (!cc.equals("US")) appendPart(sub, pr != null ? pr.optString("country", "") : "");
             Place p = new Place();
+            p.house = num.length() > 0 ? num : null;
             p.name = name;
             p.sub = sub.toString();
             p.lat = lat;
@@ -398,8 +414,15 @@ public class Nav {
     }
 
     private static List<Place> searchNominatim(Context c, String q) throws Exception {
-        String url = "https://nominatim.openstreetmap.org/search?format=json&limit=6&addressdetails=1&q="
+        return searchNominatim(c, q, Double.NaN, Double.NaN);
+    }
+
+    private static List<Place> searchNominatim(Context c, String q, double bLat, double bLon) throws Exception {
+        String url = "https://nominatim.openstreetmap.org/search?format=json&limit=8&addressdetails=1&q="
                 + URLEncoder.encode(q, "UTF-8") + "&accept-language=" + URLEncoder.encode(I18n.lang, "UTF-8");
+        // CR-V: cerca de ti primero, sin impedir otras ciudades (bounded=0)
+        if (!Double.isNaN(bLat) && !Double.isNaN(bLon))
+            url += String.format(Locale.US, "&viewbox=%.4f,%.4f,%.4f,%.4f&bounded=0", bLon - 0.7, bLat + 0.5, bLon + 0.7, bLat - 0.5);
         String raw = new String(navGet(c, url, 10000), "UTF-8");
         JSONArray arr = new JSONArray(raw);
         List<Place> out = new ArrayList<Place>();
@@ -418,8 +441,26 @@ public class Nav {
             } else {
                 sub = disp.startsWith(name) && comma > 0 ? disp.substring(comma + 1).trim() : disp;
             }
+            // CR-V: dirección completa con número y ciudad, estado, código postal
+            JSONObject ad = o.optJSONObject("address");
+            String hn = ad != null ? ad.optString("house_number", "").trim() : "";
+            if (ad != null) {
+                String road = ad.optString("road", "").trim();
+                String city = firstNonEmpty(ad.optString("city", ""), ad.optString("town", ""), ad.optString("village", ""), ad.optString("hamlet", ""), ad.optString("county", ""));
+                boolean us = "us".equalsIgnoreCase(ad.optString("country_code", ""));
+                String line = road.length() == 0 ? "" : hn.length() == 0 ? road : us ? hn + " " + road : road + " " + hn;
+                StringBuilder sb = new StringBuilder();
+                if (line.length() > 0 && !line.equalsIgnoreCase(name)) appendPart(sb, line);
+                appendPart(sb, city);
+                appendPart(sb, ad.optString("state", ""));
+                appendPart(sb, ad.optString("postcode", ""));
+                if (!us) appendPart(sb, ad.optString("country", ""));
+                if (name.length() == 0 || name.equalsIgnoreCase(road) || name.equals(hn) || name.matches("\\d+[A-Za-z]?")) { name = line.length() > 0 ? line : name; sb = new StringBuilder(); appendPart(sb, city); appendPart(sb, ad.optString("state", "")); appendPart(sb, ad.optString("postcode", "")); }
+                if (sb.length() > 0) sub = sb.toString();
+            }
             if (name.length() == 0) name = String.format(Locale.US, "%.5f, %.5f", lat, lon);
             Place p = new Place();
+            p.house = hn.length() > 0 ? hn : null;
             p.name = name;
             p.sub = sub;
             p.lat = lat;
@@ -427,6 +468,48 @@ public class Nav {
             if (!dupPlace(out, p)) out.add(p);
         }
         return out;
+    }
+
+    // ── CR-V: orden de los resultados ──
+
+    /** «219 S Washington St» → «219» (también «219B»). */
+    static String leadingNumber(String q) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^\\s*(\\d+[A-Za-z]?)\\s+\\S").matcher(q);
+        return m.find() ? m.group(1).toUpperCase(Locale.US) : null;
+    }
+
+    /**
+     * Número de casa exacto primero; luego los que tienen más palabras de lo escrito; luego los cercanos. Con una coma
+     * («…, Baltimore») cuenta poco la distancia: estás buscando en otra ciudad.
+     */
+    static void rank(List<Place> list, String q, final double lat, final double lon) {
+        final String num = leadingNumber(q);
+        final boolean otherCity = q.indexOf(',') >= 0;
+        String low = q.toLowerCase(Locale.US);
+        final List<String> words = new ArrayList<String>();
+        for (String w : low.split("[^\\p{L}\\p{N}]+")) if (w.length() >= 3 && !w.matches("\\d+")) words.add(w);
+        final java.util.Map<Place, Double> score = new java.util.IdentityHashMap<Place, Double>();
+        for (int i = 0; i < list.size(); i++) {
+            Place p = list.get(i);
+            double sc = -i * 0.5;   // keep the service's own order as a tie-breaker
+            String all = (p.name + " " + (p.sub == null ? "" : p.sub)).toLowerCase(Locale.US);
+            if (num != null) {
+                String h = p.house != null ? p.house.toUpperCase(Locale.US) : null;
+                if (num.equals(h) || p.name.toUpperCase(Locale.US).startsWith(num + " ")) sc += 1000;
+                else if (h != null) sc -= 50;   // same street, another number
+            }
+            for (String w : words) if (all.contains(w)) sc += 40;
+            if (!Double.isNaN(lat) && !Double.isNaN(lon)) {
+                float[] d = new float[1];
+                android.location.Location.distanceBetween(lat, lon, p.lat, p.lon, d);
+                double km = d[0] / 1000.0;
+                sc -= otherCity ? Math.min(km, 800) * 0.03 : Math.log1p(km) * 30;
+            }
+            score.put(p, sc);
+        }
+        java.util.Collections.sort(list, new java.util.Comparator<Place>() {
+            public int compare(Place a, Place b) { return Double.compare(score.get(b), score.get(a)); }
+        });
     }
 
     private static String firstNonEmpty(String... vals) {
@@ -2366,6 +2449,8 @@ public class Nav {
         if (st == null || st.instruction == null) return;
         String inst = I18n.t(st.instruction);
         String msg = prefix && distWord != null ? I18n.t("En " + distWord) + ", " + inst : inst;
+        // CR-V: estilo copiloto: una palabra corta antes del aviso, la instrucción igual de clara
+        if (prefix && "copilot".equals(voiceStyle(c))) msg = copilotTag(idx) + " " + msg;
         speakRaw(c, msg);
     }
 
@@ -2391,10 +2476,85 @@ public class Nav {
         hasAudioFocus = false;
     }
 
+    // ── CR-V: voz elegida, estilo (normal / copiloto) y prueba ──
+
+    /** «normal» o «copilot». Silencio es nav_voice = false. */
+    static String voiceStyle(Context c) {
+        return c == null ? "normal" : c.getSharedPreferences("launcher", 0).getString("nav_voice_style", "normal");
+    }
+
+    private static final String[] COPILOT_TAGS = {"Heads up.", "Stand by.", "Copy.", "Eyes forward.", "On my mark."};
+    private static String copilotTag(int idx) {
+        String t = COPILOT_TAGS[Math.abs(idx) % COPILOT_TAGS.length];
+        return I18n.t(t);
+    }
+
+    /** Aplica la voz elegida y el tono del estilo. Se llama cuando el motor está listo y al cambiar de ajuste. */
+    static void applyVoice(Context c) {
+        TextToSpeech t = tts;
+        if (t == null || c == null) return;
+        android.content.SharedPreferences p = c.getSharedPreferences("launcher", 0);
+        boolean copilot = "copilot".equals(p.getString("nav_voice_style", "normal"));
+        try {
+            t.setPitch(copilot ? 0.82f : 1.0f);         // un poco más grave y pausado, sin imitar a nadie
+            t.setSpeechRate(copilot ? 0.95f : 1.0f);
+            String name = p.getString("nav_voice_name", null);
+            if (name != null && android.os.Build.VERSION.SDK_INT >= 21) {
+                for (android.speech.tts.Voice v : t.getVoices()) if (name.equals(v.getName())) { t.setVoice(v); break; }
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    /** Voces instaladas para el idioma de la app, las de mejor calidad y sin internet primero (Android 5+). */
+    static void listVoices(final Context c, final java.util.List<android.speech.tts.Voice> out, final Runnable done) {
+        ensureTts(c.getApplicationContext(), new Runnable() { public void run() {
+            try {
+                String lang = I18n.loc.getLanguage();
+                for (android.speech.tts.Voice v : tts.getVoices()) {
+                    if (v.getLocale() == null || !lang.equals(v.getLocale().getLanguage())) continue;
+                    if (v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+                    out.add(v);
+                }
+                java.util.Collections.sort(out, new java.util.Comparator<android.speech.tts.Voice>() {
+                    public int compare(android.speech.tts.Voice a, android.speech.tts.Voice b) {
+                        if (a.isNetworkConnectionRequired() != b.isNetworkConnectionRequired()) return a.isNetworkConnectionRequired() ? 1 : -1;
+                        if (a.getQuality() != b.getQuality()) return b.getQuality() - a.getQuality();
+                        return a.getName().compareTo(b.getName());
+                    }
+                });
+            } catch (Throwable ignored) { }
+            done.run();
+        }});
+    }
+
+    /** «Probar voz»: una frase de ejemplo con la voz y el estilo elegidos (aunque la voz esté en silencio). */
+    static void preview(Context c) {
+        final Context app = c.getApplicationContext();
+        boolean copilot = "copilot".equals(voiceStyle(c));
+        final String line = copilot ? I18n.t("Copy that. In 400 feet, turn right onto Washington Street.")
+                                    : I18n.t("In 400 feet, turn right onto Washington Street.");
+        ensureTts(app, new Runnable() { public void run() { applyVoice(app); doSpeak(app, line); } });
+    }
+
+    /** Arranca el motor de voz si hace falta y luego corre «then». */
+    private static void ensureTts(final Context app, final Runnable then) {
+        if (tts != null && ttsReady && I18n.lang.equals(ttsLang)) { then.run(); return; }
+        speakPending = then;
+        speakRawInit(app);
+    }
+
+    private static volatile Runnable speakPending;
+
     public static void speakRaw(final Context c, final String text) {
         if (c == null || text == null || text.length() == 0) return;
         if (!c.getSharedPreferences("launcher", 0).getBoolean("nav_voice", true)) return;
         final Context app = c.getApplicationContext();
+        if (tts != null && ttsReady && I18n.lang.equals(ttsLang)) { doSpeak(app, text); return; }
+        speakPending = new Runnable() { public void run() { doSpeak(app, text); } };
+        speakRawInit(app);
+    }
+
+    private static void speakRawInit(final Context app) {
         try {
             if (tts == null || !I18n.lang.equals(ttsLang)) {
                 shutdownTts();
@@ -2420,7 +2580,10 @@ public class Nav {
                                         });
                                     } catch (Throwable ignored) { }
                                     ttsReady = true;
-                                    doSpeak(app, text);
+                                    applyVoice(app);
+                                    Runnable pend = speakPending;
+                                    speakPending = null;
+                                    if (pend != null) pend.run();
                                 }
                             }
                         };
@@ -2428,8 +2591,6 @@ public class Nav {
                         else UI.post(initTask);
                     }
                 });
-            } else if (ttsReady) {
-                doSpeak(app, text);
             }
         } catch (Throwable ignored) { }
     }
