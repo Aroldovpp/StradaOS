@@ -29,5 +29,5 @@ jobs:
           mkdir pub && cd pub && git init -q -b crvtest-data
           git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
           git fetch -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" crvtest-data && git checkout -q FETCH_HEAD -- .
-          rm -rf voice-samples && mkdir voice-samples && cp -r ../out/* voice-samples/ 2>/dev/null; cp ../render.log voice-samples/ 2>/dev/null || true
+          mkdir -p voice-samples && cp -r ../out/* voice-samples/ 2>/dev/null; cp ../render.log voice-samples/ 2>/dev/null || true
           git add -A && git commit -q -m "voice samples ${GITHUB_SHA::7}" && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:crvtest-data

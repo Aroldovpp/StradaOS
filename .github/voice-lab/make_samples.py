@@ -9,33 +9,36 @@ OUT = "out"; os.makedirs(OUT, exist_ok=True)
 k = Kokoro("kokoro-v1.0.int8.onnx", "voices-v1.0.bin")
 
 def vec(name): return k.get_voice_style(name)
-VOICES = [  # id, label, lang, style
-    ("A", "Deep and steady (US)", "en-us", lambda: vec("am_onyx")),
-    ("B", "Gravel (US)", "en-us", lambda: vec("am_fenrir")),
-    ("C", "Calm British", "en-gb", lambda: vec("bm_george")),
-    ("D", "Our own blend: deep + gravel + warm (US)", "en-us",
-        lambda: 0.5 * vec("am_onyx") + 0.3 * vec("am_fenrir") + 0.2 * vec("am_michael")),
-    ("E", "Our own blend: British + deep", "en-gb", lambda: 0.6 * vec("bm_george") + 0.4 * vec("am_onyx")),
+CLEAN = ("highpass=f=70,bass=g=3:f=140,equalizer=f=3000:t=q:w=1.2:g=2.5,"
+         "acompressor=threshold=-20dB:ratio=3:attack=5:release=120:makeup=2,aecho=0.85:0.6:14|27:0.10|0.06,loudnorm=I=-16:TP=-1.5:LRA=7")
+COMMS = ("highpass=f=150,lowpass=f=5200,bass=g=2:f=180,equalizer=f=1700:t=q:w=1:g=3,equalizer=f=3200:t=q:w=1.4:g=2,"
+         "acompressor=threshold=-24dB:ratio=5:attack=3:release=90:makeup=4,volume=3dB,asoftclip=type=tanh,"
+         "aecho=0.9:0.5:7|13:0.18|0.10,loudnorm=I=-16:TP=-1.5:LRA=6")
+BLEND = lambda: 0.55 * vec("am_onyx") + 0.45 * vec("am_fenrir")
+VOICES = [  # id, label, lang, style, depth, fx
+    ("F", "Soldier co-pilot, helmet radio", "en-us", BLEND, 0.86, COMMS),
+    ("G", "Soldier co-pilot, clean", "en-us", BLEND, 0.86, CLEAN),
+    ("H", "Soldier co-pilot, extra gravel + radio", "en-us", lambda: 0.7 * vec("am_fenrir") + 0.3 * vec("am_onyx"), 0.84, COMMS),
 ]
 # (text, kind) — kind "say" = personality line (slower), "nav" = instruction (clear, normal pace)
 SAMPLES = {
-    "1-turn": [("Route locked. Let's move.", "say"), ("In a quarter mile, turn right onto North Washington Street.", "nav")],
-    "2-reroute": [("Missed it. I've got a new route.", "say"), ("In five hundred feet, turn left onto Dover Street.", "nav")],
-    "3-arrival": [("Talbot Health Center is on your right.", "nav"), ("Arrived. Good run.", "say")],
+    "1-turn": [("Route locked. Moving out.", "say"), ("In a quarter mile, turn right onto North Washington Street.", "nav")],
+    "2-reroute": [("Missed it. New route plotted.", "say"), ("In five hundred feet, turn left onto Dover Street.", "nav")],
+    "3-arrival": [("Talbot Health Center, on your right.", "nav"), ("Objective reached. Good work.", "say")],
 }
 MUST = {"1-turn": ["route locked", "quarter mile", "turn right", "north washington street"],
         "2-reroute": ["new route", "five hundred feet", "turn left", "dover street"],
-        "3-arrival": ["talbot health center", "on your right", "arrived"]}
+        "3-arrival": ["talbot health center", "on your right", "objective"]}
 DEPTH = 0.92          # play 8% slower after synthesizing 8% faster: ~1.4 semitones deeper, same timing (same trick on the stereo)
-SPEED = {"say": 0.90, "nav": 0.97}
-GAP = 0.33            # seconds between sentences
+SPEED = {"say": 0.86, "nav": 0.95}
+GAP = 0.42            # seconds between sentences
 FX = ("highpass=f=70,bass=g=3:f=140,equalizer=f=3000:t=q:w=1.2:g=2.5,"
       "acompressor=threshold=-20dB:ratio=3:attack=5:release=120:makeup=2,"
       "aecho=0.85:0.6:14|27:0.10|0.06,loudnorm=I=-16:TP=-1.5:LRA=7")
 
 def ff(args): subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y"] + args, check=True)
 
-def render(style, lang, lines, raw):
+def render(style, lang, lines, raw, DEPTH):
     parts, sr, t0, dur = [], 24000, time.time(), 0.0
     for text, kind in lines:
         a, sr = k.create(text, voice=style, speed=SPEED[kind] / DEPTH, lang=lang)
@@ -46,7 +49,7 @@ def render(style, lang, lines, raw):
     a = np.concatenate(parts[:-1]); sf.write(raw, a, sr)
     return sr, time.time() - t0, len(a) / sr / DEPTH
 
-def treat(raw, sr, wav):
+def treat(raw, sr, wav, DEPTH, FX):
     ff(["-i", raw, "-af", f"asetrate={int(sr * DEPTH)},aresample=44100," + FX, "-ar", "44100", wav])
 
 def f0_median(wav):
@@ -77,11 +80,11 @@ def norm(t):
     return re.sub(r"[^a-z ]+", " ", re.sub(r"\s+", " ", t))
 
 report, results = [], {}
-for vid, label, lang, mk in VOICES:
+for vid, label, lang, mk, depth, fx in VOICES:
     style = mk(); clips = []
     for sid, lines in SAMPLES.items():
         raw, wav = f"{OUT}/raw-{vid}-{sid}.wav", f"{OUT}/{vid}-{sid}.wav"
-        sr, secs, dur = render(style, lang, lines, raw); treat(raw, sr, wav)
+        sr, secs, dur = render(style, lang, lines, raw, depth); treat(raw, sr, wav, depth, fx)
         heard = hear(wav); miss = [w for w in MUST[sid] if w not in " ".join(norm(heard).split())]
         I, P = loudness(wav); f0 = f0_median(wav)
         results[f"{vid}-{sid}"] = dict(heard=heard, missing=miss, lufs=I, peak=P, f0=round(f0), secs=round(dur, 2),
