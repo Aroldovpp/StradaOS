@@ -26,6 +26,8 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false   # keep the downloaded build tools between runs on this branch (Maven Central rate-limits)
       - name: Test signing key (cached)
         id: key
         uses: actions/cache@v4
@@ -60,7 +62,13 @@ jobs:
       - name: Build test APK
         run: |
           export CRV_TEST_KEYSTORE="$HOME/crv-test.keystore"
-          ./gradlew --no-daemon assembleDebug
+          # Maven Central sometimes answers «429 Too Many Requests»: try again before giving up
+          ok=0
+          for try in 1 2 3 4; do
+            if ./gradlew --no-daemon assembleDebug; then ok=1; break; fi
+            echo "build attempt $try failed, waiting before retrying"; sleep $((60 * try))
+          done
+          [ $ok = 1 ]
       - name: Check the APK
         run: |
           APK=$(ls app/build/outputs/apk/debug/*.apk | head -1)
