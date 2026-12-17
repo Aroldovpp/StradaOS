@@ -215,6 +215,7 @@ public class LiveMapView extends View {
     private final Paint corner = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint routeOut = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint routeIn = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint routeGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint routeBack = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint destPin = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path corners = new Path();
@@ -434,7 +435,7 @@ public class LiveMapView extends View {
     static boolean tilt3d;
     /** CR-V: edificios 3D del mapa descargado cuando el mapa va inclinado (interruptor en Ajustes). */
     static boolean buildings3d = true;
-    static final float TILT = 42f;
+    static final float TILT = 54f;   // CR-V: cámara más baja (antes 42°)
     private float tiltV;          // inclinación que se ve ahora (0..TILT)
     private long tiltAt;
     private boolean tiltMoving;
@@ -2164,7 +2165,8 @@ public class LiveMapView extends View {
             bPath.moveTo(qx[0], qy[0]);
             for (int i = 1; i < m; i++) bPath.lineTo(qx[i], qy[i]);
             bPath.close();
-            bRoof.setColor(roofC); bRoof.setAlpha(alpha);
+            int vary = ((int) (b.cx * 7 + b.cy * 13 + tx * 31 + ty * 17) & 7) - 3;   // -3..4: no dos manzanas iguales
+            bRoof.setColor(lerpC(roofC, vary < 0 ? shadeC : 0xFFFFFFFF, Math.abs(vary) * (light ? 0.025f : 0.04f))); bRoof.setAlpha(alpha);
             c.drawPath(bPath, bRoof);
             bEdge.setAlpha(Math.min(alpha, light ? 51 : 85));
             c.drawPath(bPath, bEdge);
@@ -2322,6 +2324,12 @@ public class LiveMapView extends View {
         routeOut.setColor(MapStyle.routeEdge(Main.MAP_LIGHT));
         routeIn.setColor(!Main.MAP_LIGHT && MapStyle.navyNow() ? MapStyle.NAVY_ROUTE : Main.RED);   // CR-V: ruta cian
         c.drawPath(routePath, routeOut);
+        if (!Main.MAP_LIGHT) {   // CR-V: un halo suave bajo la ruta de noche
+            routeGlow.set(routeIn);
+            routeGlow.setStrokeWidth(routeIn.getStrokeWidth() * 2.6f);
+            routeGlow.setAlpha(70);
+            c.drawPath(routePath, routeGlow);
+        }
         c.drawPath(routePath, routeIn);
 
         // paradas intermedias

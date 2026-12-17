@@ -1500,6 +1500,7 @@ public class Main extends Activity {
                 }
                 else if (v.startsWith("crv-sim-drive:")) simDrive(Float.parseFloat(v.substring(14)));
                 else if ("crv-sim-stop".equals(v)) simDriving = false;
+                else if (v.startsWith("crv-nav-app:")) { prefs.edit().putString("nav_app", v.substring(12)).apply(); rebuild(); }
                 else if ("crv-nav-dump".equals(v)) {
                     Nav.Route r = Nav.active;
                     StringBuilder sb = new StringBuilder("PRUEBA nav: ");
@@ -1508,7 +1509,10 @@ public class Main extends Activity {
                         sb.append("[").append(i).append(" icono=").append(st.icon).append(" carriles=").append(Lanes.describe(st.lanes))
                           .append(String.format(java.util.Locale.US, " en=%.5f,%.5f", st.lat, st.lon)).append("] ");
                     }
-                    sb.append("edificios=").append(LiveMapView.buildingsDrawn).append(" 3d=").append(LiveMapView.tilt3d);
+                    sb.append("edificios=").append(LiveMapView.buildingsDrawn).append(" 3d=").append(LiveMapView.tilt3d)
+                      .append(" ruta=").append(r != null ? "si" : "no")
+                      .append(" telefono=").append(phoneNavBox != null && phoneNavBox.getVisibility() == View.VISIBLE ? "si" : "no")
+                      .append(" carrilesVisibles=").append(navLaneBox != null && navLaneBox.getVisibility() == View.VISIBLE ? "si" : "no");
                     Lanes.tlog(Main.this, sb.toString().substring(7));
                 }
                 else if (v.startsWith("crv-media:")) {
@@ -3745,12 +3749,13 @@ public class Main extends Activity {
         laneBox.setBackground(round((CARD & 0x00FFFFFF) | 0xEB000000, 10));
         laneBox.setPadding((int) (6 * s), (int) (4 * s), (int) (6 * s), (int) (4 * s));
         navLaneView = new Nav.LaneStripView(this);
-        navLaneView.setColors(TEXT, (MUTED & 0x00FFFFFF) | 0x66000000, BTN);
+        // CR-V: carriles en verde los que tocan, los demás apagados; banda ancha justo bajo el aviso de la vuelta
+        navLaneView.setColors(0xFF4ADE80, (MUTED & 0x00FFFFFF) | 0x77000000, 0x2E4ADE80);
         laneBox.addView(navLaneView, new FrameLayout.LayoutParams(-1, -1));
         laneBox.setVisibility(View.GONE);
         navLaneBox = laneBox;
-        float laneW = Math.min(184, Math.max(110, mapW - 140));
-        place(card, laneBox, (mapW - laneW) * 0.5f, 92, laneW, 30);
+        float laneW = Math.min(300, Math.max(140, mapW - 60));
+        place(card, laneBox, (mapW - laneW) * 0.5f, 90, laneW, 40);
 
         speedSignTv = tv("", 15, 0xFF181A1F, true);
         speedSignTv.setGravity(Gravity.CENTER);

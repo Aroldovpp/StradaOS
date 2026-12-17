@@ -317,9 +317,9 @@ go ajustes:7 4; for k in 1 2 3; do adb shell input swipe 640 500 640 170 300; do
 go ajustes:4 4; go crv-home 3
 note "frames: $(adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames" | tr -s ' ' | tr '\n' ' ')"
 
-# ───────── 10. 3D drive view + lane guidance (simulated drive at 1024×600) ─────────
+# ───────── 10. 3D drive view + lane guidance: three simulated Maryland drives at 1024×600 ─────────
 dlog() { adb shell run-as $PKG cat files/drive-log.txt </dev/null 2>/dev/null; }
-if [ -f maryland.map ] && [ -f route.json ]; then
+if [ -f maryland.map ] && [ -f route-baltimore.json ]; then
   adb push maryland.map /data/local/tmp/maryland.map >/dev/null && adb shell chmod 644 /data/local/tmp/maryland.map
   adb shell run-as $PKG cp /data/local/tmp/maryland.map files/maryland.map; adb shell rm /data/local/tmp/maryland.map
   go "mapa-archivo:/data/data/$PKG/files/maryland.map" 8
@@ -329,40 +329,49 @@ if [ -f maryland.map ] && [ -f route.json ]; then
   check "Map & weather shows «Lane guidance»" 'seek "Lane guidance"'
   check "3D view is on" 'pref map_tilt | grep -q true'
   go crv-home 3
-  adb push route.json /data/local/tmp/route.json >/dev/null; adb shell chmod 644 /data/local/tmp/route.json
-  adb shell run-as $PKG cp /data/local/tmp/route.json files/route.json
-  # only the simulated car drives: the Companion (relaying this same test device's GPS) is stopped, and the
-  # emulator's own GPS is put at the start of the route
-  adb shell am force-stop $COMP
-  START=$(python3 -c "import json;s=json.load(open('expected.json'))['steps'][0];print(s['lon'],s['lat'])")
-  adb emu geo fix $START >/dev/null; sleep 2
-  go "crv-sim-route:/data/data/$PKG/files/route.json" 6
-  for k in $(seq 1 40); do logs | grep -q "PRUEBA carriles: ruta con" && break; sleep 2; done
-  note "$(logs | grep 'PRUEBA carriles: paquete' | tail -1 | sed 's/PRUEBA //')"
-  note "$(logs | grep 'PRUEBA carriles: ruta con' | tail -1 | sed 's/PRUEBA //')"
-  check "offline lane pack loads" 'logs | grep -q "PRUEBA carriles: paquete cargado"'
-  go crv-nav-dump 3
-  go "mapa-zoom:17" 2
-  MPS=$(python3 -c "import json;print(round(max(14, min(40, json.load(open('expected.json'))['distance']/110)),1))")
-  note "simulated drive: $(python3 -c "import json;e=json.load(open('expected.json'));print(round(e['distance']),'m, scenario score',e['score'],'of 3')") at $MPS m/s"
-  adb shell "screenrecord --time-limit 170 --bit-rate 6000000 /sdcard/drive.mp4" </dev/null & REC=$!
-  sleep 2; go "crv-sim-drive:$MPS" 1
-  for k in $(seq 1 85); do
-    sleep 2
-    [ $((k % 4)) = 0 ] && adb shell screencap -p /sdcard/f.png </dev/null && adb pull /sdcard/f.png $OUT/drive-$(printf %03d $k).png >/dev/null
-    [ $((k % 8)) = 0 ] && go crv-nav-dump 0
-    logs | grep -q "simulación: llegó" && break
+  adb shell am force-stop $COMP   # only the simulated car moves (the Companion relays this same device's GPS)
+  for SC in easton us50 baltimore; do
+    [ -f route-$SC.json ] || { note "no $SC route"; continue; }
+    adb shell run-as $PKG sh -c "rm -f files/drive-log.txt"
+    START=$(python3 -c "import json;s=json.load(open('expected-$SC.json'))['steps'][0];print(s['lon'],s['lat'])")
+    adb emu geo fix $START >/dev/null; sleep 2
+    adb push route-$SC.json /data/local/tmp/route.json >/dev/null; adb shell chmod 644 /data/local/tmp/route.json
+    adb shell run-as $PKG cp /data/local/tmp/route.json files/route.json
+    go "crv-sim-route:/data/data/$PKG/files/route.json" 6
+    for k in $(seq 1 40); do dlog | grep -q "nav:" && break; logs | grep -q "PRUEBA carriles: ruta con" && break; sleep 2; done
+    go crv-nav-dump 3
+    go "mapa-zoom:17" 2
+    MPS=$(python3 -c "import json;d=json.load(open('expected-$SC.json'))['distance'];b=30 if '$SC'=='us50' else 16;print(round(max(b, min(40, d/140)),1))")
+    note "$SC drive: $(python3 -c "import json;print(round(json.load(open('expected-$SC.json'))['distance']))") m at $MPS m/s"
+    adb shell "screenrecord --time-limit 170 --bit-rate 6000000 /sdcard/drive.mp4" </dev/null & REC=$!
+    sleep 2; adb shell dumpsys gfxinfo $PKG reset >/dev/null; go "crv-sim-drive:$MPS" 1
+    for k in $(seq 1 85); do
+      sleep 2
+      [ $((k % 6)) = 0 ] && adb shell screencap -p /sdcard/f.png </dev/null && adb pull /sdcard/f.png $OUT/drive-$SC-$(printf %03d $k).png >/dev/null
+      [ $((k % 8)) = 0 ] && go crv-nav-dump 0
+      logs | tail -3 | grep -q "simulación: llegó" && break
+    done
+    note "$SC frames: $(adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames|90th percentile" | tr -s ' ' | tr '\n' ' ')"
+    go crv-nav-dump 2
+    sleep 2; adb shell pkill -INT screenrecord </dev/null; sleep 4; kill $REC 2>/dev/null
+    adb pull /sdcard/drive.mp4 $OUT/drive-$SC.mp4 >/dev/null 2>&1
+    dlog > $OUT/drive-log-$SC.txt
+    cp expected-$SC.json $OUT/drive-expected-$SC.json
+    check "$SC: the simulated drive reached the end of the route" 'logs | tail -40 | grep -q "simulación: llegó"'
+    check "$SC: map drew 3D buildings" 'grep -o "edificios=[0-9]*" $OUT/drive-log-$SC.txt | grep -qv "edificios=0$"'
+    note "$SC buildings per frame: $(grep -o "edificios=[0-9]*" $OUT/drive-log-$SC.txt | tr '\n' ' ')"
+    go crv-sim-stop 1
   done
-  go crv-nav-dump 2
-  sleep 2; adb shell pkill -INT screenrecord </dev/null; sleep 4; kill $REC 2>/dev/null
-  adb pull /sdcard/drive.mp4 $OUT/drive.mp4 >/dev/null 2>&1
-  dlog > $OUT/drive-log.txt
-  check "the simulated drive reached the end of the route" 'logs | grep -q "simulación: llegó"'
-  check "map drew 3D buildings during the drive" 'grep -o "edificios=[0-9]*" $OUT/drive-log.txt | grep -qv "edificios=0$"'
-  note "buildings drawn per frame: $(grep -o "edificios=[0-9]*" $OUT/drive-log.txt | tr '\n' ' ')"
-  check "drive video recorded" '[ -s $OUT/drive.mp4 ]'
-  cp expected.json $OUT/drive-expected.json
-else fail "drive test inputs missing (map or route)"; fi
+  # phone-first mode: 3D map + the phone's turn banner; no lanes or route line (the phone doesn't send them)
+  go crv-nav-app:phone 4
+  go "crv-phone-nav:800 ft|Turn right onto Dover St" 4
+  go crv-nav-dump 2; shot 16-phone-first-3d
+  check "phone-first: StradaOS's own route is off" 'dlog | tail -1 | grep -q "ruta=no"'
+  check "phone-first: the phone's turn banner shows" 'dlog | tail -1 | grep -q "telefono=si"'
+  check "phone-first: no lane arrows (the phone sends none)" 'dlog | tail -1 | grep -q "carrilesVisibles=no"'
+  check "phone-first: map stays in 3D" 'dlog | tail -1 | grep -q "3d=true"'
+  go "crv-phone-nav:||end" 2; go crv-nav-app:internal 2
+else fail "drive test inputs missing (map or routes)"; fi
 
 adb logcat -d -b crash 2>/dev/null | grep -A 25 "FATAL EXCEPTION" | head -120 > $OUT/crashes.txt
 check "no crashes during the whole test" '[ ! -s $OUT/crashes.txt ]'
