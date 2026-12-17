@@ -190,8 +190,10 @@ jobs:
           git add -A; git commit -q -m "CR-V test ${GITHUB_SHA::7}: $([ "$OK" = 1 ] && echo passed || echo FAILED)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:crvtest-data
 
+  # publishes only when the commit message says [publish] (after the recording has been reviewed)
   publish:
     needs: test
+    if: contains(github.event.head_commit.message, '[publish]')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
