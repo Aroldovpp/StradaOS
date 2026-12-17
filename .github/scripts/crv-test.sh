@@ -317,6 +317,48 @@ go ajustes:7 4; for k in 1 2 3; do adb shell input swipe 640 500 640 170 300; do
 go ajustes:4 4; go crv-home 3
 note "frames: $(adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames" | tr -s ' ' | tr '\n' ' ')"
 
+# ───────── 10. 3D drive view + lane guidance (simulated drive at 1024×600) ─────────
+dlog() { adb shell run-as $PKG cat files/drive-log.txt </dev/null 2>/dev/null; }
+if [ -f maryland.map ] && [ -f route.json ]; then
+  adb push maryland.map /data/local/tmp/maryland.map >/dev/null && adb shell chmod 644 /data/local/tmp/maryland.map
+  adb shell run-as $PKG cp /data/local/tmp/maryland.map files/maryland.map; adb shell rm /data/local/tmp/maryland.map
+  go "mapa-archivo:/data/data/$PKG/files/maryland.map" 8
+  go ajustes:7 5
+  tap_text "3D"; tap_text "Direction of travel"
+  check "Map & weather shows «3D buildings»" 'seek "3D buildings"'
+  check "Map & weather shows «Lane guidance»" 'seek "Lane guidance"'
+  check "3D view is on" 'pref map_tilt | grep -q true'
+  go crv-home 3
+  adb push route.json /data/local/tmp/route.json >/dev/null; adb shell chmod 644 /data/local/tmp/route.json
+  adb shell run-as $PKG cp /data/local/tmp/route.json files/route.json
+  go "crv-sim-route:/data/data/$PKG/files/route.json" 6
+  for k in $(seq 1 40); do logs | grep -q "PRUEBA carriles: ruta con" && break; sleep 2; done
+  note "$(logs | grep 'PRUEBA carriles: paquete' | tail -1 | sed 's/PRUEBA //')"
+  note "$(logs | grep 'PRUEBA carriles: ruta con' | tail -1 | sed 's/PRUEBA //')"
+  check "offline lane pack loads" 'logs | grep -q "PRUEBA carriles: paquete cargado"'
+  go crv-nav-dump 3
+  go "mapa-zoom:17" 2
+  MPS=$(python3 -c "import json;print(round(max(14, min(40, json.load(open('expected.json'))['distance']/110)),1))")
+  note "simulated drive: $(python3 -c "import json;e=json.load(open('expected.json'));print(round(e['distance']),'m, scenario score',e['score'],'of 3')") at $MPS m/s"
+  adb shell "screenrecord --time-limit 170 --bit-rate 6000000 /sdcard/drive.mp4" </dev/null & REC=$!
+  sleep 2; go "crv-sim-drive:$MPS" 1
+  for k in $(seq 1 85); do
+    sleep 2
+    [ $((k % 4)) = 0 ] && adb shell screencap -p /sdcard/f.png </dev/null && adb pull /sdcard/f.png $OUT/drive-$(printf %03d $k).png >/dev/null
+    [ $((k % 8)) = 0 ] && go crv-nav-dump 0
+    logs | grep -q "simulación: llegó" && break
+  done
+  go crv-nav-dump 2
+  sleep 2; adb shell pkill -INT screenrecord </dev/null; sleep 4; kill $REC 2>/dev/null
+  adb pull /sdcard/drive.mp4 $OUT/drive.mp4 >/dev/null 2>&1
+  dlog > $OUT/drive-log.txt
+  check "the simulated drive reached the end of the route" 'logs | grep -q "simulación: llegó"'
+  check "map drew 3D buildings during the drive" 'grep -o "edificios=[0-9]*" $OUT/drive-log.txt | grep -qv "edificios=0$"'
+  note "buildings drawn per frame: $(grep -o "edificios=[0-9]*" $OUT/drive-log.txt | tr '\n' ' ')"
+  check "drive video recorded" '[ -s $OUT/drive.mp4 ]'
+  cp expected.json $OUT/drive-expected.json
+else fail "drive test inputs missing (map or route)"; fi
+
 adb logcat -d -b crash 2>/dev/null | grep -A 25 "FATAL EXCEPTION" | head -120 > $OUT/crashes.txt
 check "no crashes during the whole test" '[ ! -s $OUT/crashes.txt ]'
 logs > $OUT/stradaos-log.txt

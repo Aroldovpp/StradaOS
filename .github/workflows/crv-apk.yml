@@ -59,6 +59,25 @@ jobs:
           pip install -q "sherpa-onnx==2.0.4" numpy 2>/dev/null || pip install -q sherpa-onnx numpy
           mkdir -p app/libs && cp ~/copilot-dl/sherpa-onnx.aar app/libs/
           python .github/scripts/copilot_assets.py
+      # CR-V offline lane pack (OpenStreetMap turn:lanes, Maryland + Delaware)
+      - name: Lane pack downloads (cached weekly)
+        id: lanesdl
+        uses: actions/cache@v4
+        with:
+          path: ~/lanes-dl
+          key: lanes-dl-md-de-${{ github.run_number }}
+          restore-keys: lanes-dl-md-de-
+      - name: Build the lane pack
+        run: |
+          sudo apt-get install -y -qq osmium-tool >/dev/null
+          mkdir -p ~/lanes-dl
+          for st in maryland delaware; do
+            f=~/lanes-dl/$st.osm.pbf
+            if [ ! -s $f ] || [ $(( $(date +%s) - $(stat -c %Y $f) )) -gt 604800 ]; then
+              curl -fsSL --retry 3 -o $f https://download.geofabrik.de/north-america/us/$st-latest.osm.pbf
+            fi
+          done
+          python .github/scripts/lanes_pack.py
       - name: Build test APK
         run: |
           export CRV_TEST_KEYSTORE="$HOME/crv-test.keystore"
@@ -117,6 +136,15 @@ jobs:
           sudo apt-get install -y -qq ffmpeg >/dev/null
           pip install -q faster-whisper soundfile numpy
           python -c "from faster_whisper import WhisperModel; WhisperModel('base.en', device='cpu', compute_type='int8')"
+      - name: Downloaded map for the drive test (cached)
+        uses: actions/cache@v4
+        with:
+          path: maryland.map
+          key: mapsforge-maryland-v5
+      - name: Drive test inputs
+        run: |
+          [ -s maryland.map ] || curl -fsSL --retry 3 -o maryland.map https://download.mapsforge.org/maps/v5/north-america/us/maryland.map
+          python .github/scripts/crv-drive-route.py
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -137,6 +165,9 @@ jobs:
       - name: Listen to the co-pilot audio the app made
         if: always()
         run: python .github/scripts/crv-voice-check.py
+      - name: Check the lanes from the drive and make the video
+        if: always()
+        run: python .github/scripts/crv-drive-check.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

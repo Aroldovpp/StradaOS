@@ -675,6 +675,7 @@ public class Nav {
 
     public static void activate(final Context c, final Route r) {
         active = r;
+        fillLanesAsync(c, r);
         altRoutes = null;
         curPtIdx = 0;
         curStepIdx = r != null && r.steps.size() > 1 ? 1 : 0;
@@ -1755,6 +1756,24 @@ public class Nav {
             return (sp >= 5 && sp <= 220) ? (short) sp : 0;
         }
         return 0;
+    }
+
+    /** CR-V: lanes from the offline lane pack for the steps that have none (StradaOS's offline routes). */
+    static void fillLanesAsync(Context c, final Route r) {
+        if (c == null || r == null) return;
+        final Context app = c.getApplicationContext();
+        new Thread(new Runnable() { public void run() { try { Lanes.fill(app, r); } catch (Throwable ignored) { } } }).start();
+    }
+
+    /** CR-V tests: a route from an OSRM answer (lanes removed beforehand), treated as StradaOS's own offline route. */
+    static Route simRoute(String json) throws Exception {
+        JSONObject root = new JSONObject(json);
+        JSONArray wp = root.getJSONArray("waypoints");
+        JSONArray loc = wp.getJSONObject(wp.length() - 1).getJSONArray("location");
+        Route r = parseOsrm(json, loc.getDouble(1), loc.getDouble(0), "Test destination");
+        r.offline = true;
+        r.source = "map";
+        return r;
     }
 
     static int[] parseOsrmLanes(JSONArray la) {

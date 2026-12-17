@@ -20,7 +20,9 @@ import android.view.View;
 
 import java.io.File;
 import java.io.FileOutputStream;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.LinkedList;
 
 /**
@@ -407,6 +409,7 @@ public class LiveMapView extends View {
         }
         loadFile(c);
         tilt3d = sp.getBoolean("map_tilt", false);
+        buildings3d = sp.getBoolean("map_buildings3d", true);
         speedZoom = sp.getInt("map_speed_zoom", 0);
         roadLabel = sp.getBoolean("map_road_name", true);
         crossLabels = sp.getBoolean("map_cross_names", true);
@@ -429,6 +432,8 @@ public class LiveMapView extends View {
     // un poco (se ve más camino por delante) y arriba el mapa se desvanece hacia el fondo, donde las teselas lejanas
     // se ven chicas.
     static boolean tilt3d;
+    /** CR-V: edificios 3D del mapa descargado cuando el mapa va inclinado (interruptor en Ajustes). */
+    static boolean buildings3d = true;
     static final float TILT = 42f;
     private float tiltV;          // inclinación que se ve ahora (0..TILT)
     private long tiltAt;
@@ -1545,6 +1550,10 @@ public class LiveMapView extends View {
             }
             if (rot) c.restore();
             if (tilted) c.restore();
+            // CR-V: edificios 3D (del mapa descargado) encima de la ruta y debajo de los nombres y del carro
+            if (tilted && buildings3d && tv > 8 && zv >= 14.6f && fileMap != null && !Double.isNaN(dLat)) {
+                try { drawBuildings3d(c, fileMap, fx, fy, cx, cy, ts, n, lv, rot, mapBr, tv, w, h); } catch (Throwable ignored) { }
+            }
             // PR #107 (a prueba): nombres del .map en la pantalla, siempre al derecho
             if (anyFile && screenLabels) {
                 long lt0 = SystemClock.uptimeMillis();
@@ -2061,6 +2070,112 @@ public class LiveMapView extends View {
         c.translate(0, top);
         c.drawRect(l, 0, r, hh, horizon);
         c.restore();
+    }
+
+    // ── CR-V: edificios 3D ──
+    private final Paint bRoof = new Paint(Paint.ANTI_ALIAS_FLAG), bWall = new Paint(Paint.ANTI_ALIAS_FLAG), bEdge = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path bPath = new Path();
+    private final ArrayList<float[]> bList = new ArrayList<float[]>();
+    private final ArrayList<OfflineMap.Bld> bRef = new ArrayList<OfflineMap.Bld>();
+    private final Runnable bReady = new Runnable() { public void run() { postInvalidate(); } };
+    static int buildingsDrawn;   // para las pruebas
+
+    private void drawBuildings3d(Canvas c, OfflineMap bm, double fx, double fy, float cx, float cy, float ts, int n, int lv,
+                                 boolean rot, float mapBr, float tv, float w, float h) {
+        double r = Math.toRadians(tv);
+        float sinR = (float) Math.sin(r), cosR = (float) Math.cos(r);
+        float d = tiltVals[7] != 0 ? -sinR / tiltVals[7] : 1e6f;
+        double k16 = Math.pow(2, 16 - lv);
+        double cX16 = fx * k16, cY16 = fy * k16;
+        float ts16 = (float) (ts / k16);
+        double mPerTile16 = 40075016.686 * Math.cos(Math.toRadians(dLat)) / 65536.0;
+        float pxPerM = (float) (ts16 / mPerTile16);
+        int rad = Math.max(1, Math.min(4, (int) Math.ceil(Math.max(w, h) * 1.25f / ts16)));
+        float br = rot ? (float) Math.toRadians(-mapBr) : 0, cb = (float) Math.cos(br), sb = (float) Math.sin(br);
+        bList.clear(); bRef.clear();
+        int ctx = (int) Math.floor(cX16), cty = (int) Math.floor(cY16);
+        for (int ty = cty - rad; ty <= cty + rad; ty++) for (int tx = ctx - rad; tx <= ctx + rad; tx++) {
+            List<OfflineMap.Bld> l = bm.buildings(tx, ty, bReady);
+            if (l == null) continue;
+            for (OfflineMap.Bld b : l) {
+                float gx = (float) ((tx + b.cx / 256.0 - cX16) * ts16), gy = (float) ((ty + b.cy / 256.0 - cY16) * ts16);
+                float rx = gx * cb - gy * sb, ry = gx * sb + gy * cb;
+                if (ry > h * 0.9f || ry < -h * 2.6f || Math.abs(rx) > w * 1.6f) continue;   // fuera de la vista
+                if (rx * rx + ry * ry < (22 * pxPerM) * (22 * pxPerM)) continue;          // nunca tapa el carro
+                bList.add(new float[]{ry, tx, ty});
+                bRef.add(b);
+            }
+        }
+        // del más lejano al más cercano
+        Integer[] order = new Integer[bList.size()];
+        for (int i = 0; i < order.length; i++) order[i] = i;
+        java.util.Arrays.sort(order, new java.util.Comparator<Integer>() {
+            public int compare(Integer a, Integer b) { return Float.compare(bList.get(a)[0], bList.get(b)[0]); }
+        });
+        boolean light = Main.MAP_LIGHT;
+        int roofC = light ? 0xFFEDEAE4 : 0xFF2B3753, litC = light ? 0xFFD6D1C8 : 0xFF233049, shadeC = light ? 0xFFBFB9AF : 0xFF1A2337;
+        bEdge.setStyle(Paint.Style.STROKE); bEdge.setStrokeWidth(Math.max(1f, s * 0.8f));
+        bEdge.setColor(light ? 0x2A000000 : 0x3322D3EE);
+        int drawn = 0, maxB = 700;
+        float[] px = new float[256], py = new float[256], qx = new float[256], qy = new float[256];
+        for (int oi = Math.max(0, order.length - maxB); oi < order.length; oi++) {
+            OfflineMap.Bld b = bRef.get(order[oi]);
+            float[] meta = bList.get(order[oi]);
+            int tx = (int) meta[1], ty = (int) meta[2];
+            float[] ring = b.rings[0];
+            int m = Math.min(ring.length / 2, 255);
+            if (m < 3) continue;
+            float hm = b.h > 0 ? b.h : 6f;   // sin altura en el mapa: una casa de dos pisos
+            float H = hm * pxPerM, H0 = b.minH * pxPerM;
+            boolean vis = false;
+            float area2 = 0;
+            for (int i = 0; i < m; i++) {
+                float gx = (float) ((tx + ring[2 * i] / 256.0 - cX16) * ts16), gy = (float) ((ty + ring[2 * i + 1] / 256.0 - cY16) * ts16);
+                float x = gx * cb - gy * sb, y = gx * sb + gy * cb;
+                float z0 = y * sinR + H0 * cosR, z1 = y * sinR + H * cosR;
+                if (d - z1 < d * 0.08f || d - z0 < d * 0.08f) { vis = false; break; }
+                float s0 = d / (d - z0), s1 = d / (d - z1);
+                px[i] = cx + x * s0; py[i] = cy + (y * cosR - H0 * sinR) * s0;
+                qx[i] = cx + x * s1; qy[i] = cy + (y * cosR - H * sinR) * s1;
+                if (qx[i] > -40 && qx[i] < w + 40 && qy[i] > -40 && py[i] < h + 40) vis = true;
+                if (i > 0) area2 += (px[i - 1] * py[i] - px[i] * py[i - 1]);
+            }
+            if (!vis) continue;
+            area2 += px[m - 1] * py[0] - px[0] * py[m - 1];
+            float sgn = area2 >= 0 ? 1 : -1;
+            // a lo lejos se funden con el mapa
+            float depth = (meta[0] + h * 2.6f) / (h * 2.6f);
+            int alpha = (int) (255 * Math.max(0f, Math.min(1f, depth * 1.6f)));
+            if (alpha < 12) continue;
+            for (int i = 0; i < m; i++) {
+                int j = (i + 1) % m;
+                // pared visible si mira hacia la cámara (abajo en la pantalla)
+                float ex = px[j] - px[i], ey = py[j] - py[i];
+                float nx = ey * sgn, ny = -ex * sgn;
+                if (ny <= 0 && Math.abs(ny) > Math.abs(nx) * 0.05f) continue;
+                float lit = (nx * 0.6f + ny * 0.8f) / (float) Math.max(1e-3, Math.hypot(nx, ny));
+                bWall.setColor(lerpC(shadeC, litC, Math.max(0f, Math.min(1f, 0.5f + lit * 0.5f))));
+                bWall.setAlpha(alpha);
+                bPath.reset();
+                bPath.moveTo(px[i], py[i]); bPath.lineTo(px[j], py[j]); bPath.lineTo(qx[j], qy[j]); bPath.lineTo(qx[i], qy[i]); bPath.close();
+                c.drawPath(bPath, bWall);
+            }
+            bPath.reset();
+            bPath.moveTo(qx[0], qy[0]);
+            for (int i = 1; i < m; i++) bPath.lineTo(qx[i], qy[i]);
+            bPath.close();
+            bRoof.setColor(roofC); bRoof.setAlpha(alpha);
+            c.drawPath(bPath, bRoof);
+            bEdge.setAlpha(Math.min(alpha, light ? 42 : 51));
+            c.drawPath(bPath, bEdge);
+            drawn++;
+        }
+        buildingsDrawn = drawn;
+    }
+
+    private static int lerpC(int a, int b, float t) {
+        int ar = (a >> 16) & 255, ag = (a >> 8) & 255, ab = a & 255, br = (b >> 16) & 255, bg = (b >> 8) & 255, bb = b & 255;
+        return 0xFF000000 | ((int) (ar + (br - ar) * t) << 16) | ((int) (ag + (bg - ag) * t) << 8) | (int) (ab + (bb - ab) * t);
     }
 
     private void drawMarker(Canvas c, float x, float y, boolean rotated) {

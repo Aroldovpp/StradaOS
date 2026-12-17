@@ -1486,6 +1486,29 @@ public class Main extends Activity {
                     showPhoneNav("com.google.android.apps.maps", f[0], f[1], null, "end".equals(f[2]));
                 }
                 else if ("crv-copilot-warm".equals(v)) CoPilot.warm(Main.this);
+                else if (v.startsWith("crv-sim-route:")) {
+                    java.io.FileInputStream in = new java.io.FileInputStream(v.substring(14));
+                    byte[] buf = new byte[(int) new File(v.substring(14)).length()];
+                    int got = 0; while (got < buf.length) { int k = in.read(buf, got, buf.length - got); if (k < 0) break; got += k; }
+                    in.close();
+                    Nav.Route r = Nav.simRoute(new String(buf, "UTF-8"));
+                    Nav.activate(Main.this, r);
+                    rebuild();
+                    Guard.log("PRUEBA simulación: ruta de " + r.steps.size() + " pasos, " + Math.round(r.totalDistM) + " m");
+                }
+                else if (v.startsWith("crv-sim-drive:")) simDrive(Float.parseFloat(v.substring(14)));
+                else if ("crv-sim-stop".equals(v)) simDriving = false;
+                else if ("crv-nav-dump".equals(v)) {
+                    Nav.Route r = Nav.active;
+                    StringBuilder sb = new StringBuilder("PRUEBA nav: ");
+                    if (r != null) for (int i = 1; i < r.steps.size(); i++) {
+                        Nav.Step st = r.steps.get(i);
+                        sb.append("[").append(i).append(" icono=").append(st.icon).append(" carriles=").append(Lanes.describe(st.lanes))
+                          .append(String.format(java.util.Locale.US, " en=%.5f,%.5f", st.lat, st.lon)).append("] ");
+                    }
+                    sb.append("edificios=").append(LiveMapView.buildingsDrawn).append(" 3d=").append(LiveMapView.tilt3d);
+                    Lanes.tlog(Main.this, sb.toString().substring(7));
+                }
                 else if (v.startsWith("crv-media:")) {
                     String m = v.substring(10);
                     int code = "next".equals(m) ? KeyEvent.KEYCODE_MEDIA_NEXT : "prev".equals(m) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
@@ -4362,13 +4385,17 @@ public class Main extends Activity {
             navEtaTv.setText(eta);
         }
         if (navLaneBox != null && navLaneView != null) {
-            // guía de carriles: para una próxima versión (opcional, sin ajuste todavía)
-            if (prefs.getBoolean("nav_lanes", false) && st != null && st.lanes != null && st.lanes.length > 0 && Nav.distToStepM <= 1200) {
+            // CR-V: guía de carriles (OSRM con internet, o el paquete de carriles sin conexión). Sin datos: la flecha y la distancia.
+            boolean laneOn = prefs.getBoolean("nav_lanes", true) && st != null && st.lanes != null && st.lanes.length > 0 && Nav.distToStepM <= 1200;
+            if (laneOn) {
                 navLaneView.setLanes(st.lanes);
                 navLaneBox.setVisibility(View.VISIBLE);
             } else {
                 navLaneBox.setVisibility(View.GONE);
             }
+            String lk = (laneOn ? "carriles mostrados: " + Lanes.describe(st.lanes) : st != null && Nav.distToStepM <= 1200 ? "sin datos de carriles: flecha y distancia" : "")
+                + " · paso " + Nav.curStepIdx;
+            if (st != null && Nav.distToStepM <= 1200 && !lk.equals(laneLogged)) { laneLogged = lk; Lanes.tlog(this, lk + " · icono=" + st.icon); }
         }
         paintLimitSign();
         if (camBadgeTv != null) {
@@ -11136,6 +11163,7 @@ public class Main extends Activity {
     private void showRouteChooser(final List<Nav.Route> routes) {
         final Nav.Route prevActive = Nav.active;
         Nav.active = routes.get(0);
+        Nav.fillLanesAsync(this, Nav.active);
         Nav.altRoutes = new ArrayList<Nav.Route>(routes.subList(1, routes.size()));
         if (liveMap != null) liveMap.invalidate();
 
@@ -12458,6 +12486,37 @@ public class Main extends Activity {
     private String[] phoneNavShown;     // app, título, texto (null = nada)
     private Bitmap phoneNavIcon;
     private long phoneNavAt;
+
+    private String laneLogged = "";
+    private volatile boolean simDriving;
+
+    /** CR-V tests: drives along the active route (positions with heading, like the GPS), «mps» metres per second. */
+    private void simDrive(final float mps) {
+        final Nav.Route r = Nav.active;
+        if (r == null || r.pts == null) return;
+        simDriving = true;
+        new Thread(new Runnable() { public void run() {
+            double[] p = r.pts;
+            int i = 0;
+            double t = 0;   // metres into segment i
+            while (simDriving && i + 3 < p.length) {
+                double la1 = p[i], lo1 = p[i + 1], la2 = p[i + 2], lo2 = p[i + 3];
+                double dy = (la2 - la1) * 111320, dx = (lo2 - lo1) * 111320 * Math.cos(Math.toRadians(la1)), seg = Math.hypot(dx, dy);
+                if (t >= seg) { t -= seg; i += 2; continue; }
+                double f = seg > 0 ? t / seg : 0;
+                final Location l = new Location(LocationManager.GPS_PROVIDER);
+                l.setLatitude(la1 + (la2 - la1) * f); l.setLongitude(lo1 + (lo2 - lo1) * f);
+                l.setBearing((float) ((Math.toDegrees(Math.atan2(dx, dy)) + 360) % 360));
+                l.setSpeed(mps); l.setAccuracy(4f); l.setTime(System.currentTimeMillis());
+                if (SDK >= 17) l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+                h.post(new Runnable() { public void run() { gpsListener.onLocationChanged(l); } });
+                try { Thread.sleep(250); } catch (InterruptedException e) { break; }
+                t += mps * 0.25;
+            }
+            simDriving = false;
+            Guard.log("PRUEBA simulación: llegó al final de la ruta");
+        }}).start();
+    }
 
     private void showPhoneNav(String app, String title, String text, Bitmap icon, boolean end) {
         try { CoPilot.onPhoneNav(this, title, text, end); } catch (Throwable e) { Guard.log("PRUEBA copiloto celular: " + e); }
@@ -15374,6 +15433,13 @@ public class Main extends Activity {
                 prefs.edit().putBoolean("map_tilt", i == 1).apply(); LiveMapView.tilt3d = i == 1;
                 if (liveMap != null) { liveMap.refreshAutoZoom(); liveMap.invalidate(); } showSettings(settingsCat);
             }});
+        // CR-V: edificios 3D del mapa descargado (en la vista 3D) y guía de carriles
+        toggle(mo, "Edificios 3D", "En la vista 3D: los edificios del mapa descargado, con su altura real cuando el mapa la tiene. Apágalo si la pantalla va lenta",
+            prefs.getBoolean("map_buildings3d", true), new IntCb() { public void on(int i) {
+                prefs.edit().putBoolean("map_buildings3d", i == 1).apply(); LiveMapView.buildings3d = i == 1; if (liveMap != null) liveMap.invalidate(); showSettings(settingsCat);
+            }});
+        toggle(mo, "Guía de carriles", "Antes de una salida, un desvío o una vuelta grande: los carriles y en cuáles ponerte. Sin datos del cruce: la flecha y la distancia",
+            prefs.getBoolean("nav_lanes", true), new IntCb() { public void on(int i) { prefs.edit().putBoolean("nav_lanes", i == 1).apply(); showSettings(settingsCat); }});
         // 2.49: el zoom automático por velocidad alejaba demasiado en recuadros pequeños (Picanto)
         segmented(mo, "Alejar con la velocidad", "Automático: en mapas pequeños o en 3D se aleja poco y solo en carretera. Siempre: como antes. Nunca: el mapa queda cerca",
             new String[]{"Automático", "Siempre", "Nunca"}, prefs.getInt("map_speed_zoom", 0), new IntCb() { public void on(int i) {

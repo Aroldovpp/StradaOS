@@ -2517,3 +2517,7 @@ Llegada	Arrival
 Copiloto: nuestra voz de soldado, grave y tranquila, sin internet. Las indicaciones siguen claras; la personalidad va al salir, al recalcular y al llegar	Co-pilot: our own soldier voice, deep and calm, offline. Turns stay clear; the personality comes at the start, on reroutes and on arrival
 Menos animaciones	Reduce motion
 Quita el rebote al tocar y los fundidos (para pantallas lentas)	Turns off the press bounce and the fades (for slow screens)
+Edificios 3D	3D buildings
+En la vista 3D: los edificios del mapa descargado, con su altura real cuando el mapa la tiene. Apágalo si la pantalla va lenta	In the 3D view: buildings from your downloaded map, with their real height when the map has it. Turn it off if the screen gets slow
+Guía de carriles	Lane guidance
+Antes de una salida, un desvío o una vuelta grande: los carriles y en cuáles ponerte. Sin datos del cruce: la flecha y la distancia	Before an exit, a split or a major turn: the lanes and which ones to use. No data for that junction: the turn arrow and distance

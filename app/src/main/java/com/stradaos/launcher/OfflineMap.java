@@ -21,6 +21,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
+import java.util.List;
 import java.util.Map;
 import java.util.PriorityQueue;
 
@@ -310,6 +311,7 @@ public class OfflineMap {
     /** Elemento ya clasificado y en píxeles de la tesela. */
     static final class W {
         int kind, layer;
+        float h, minH;   // CR-V: altura del edificio en metros (0 = el mapa no la tiene)
         boolean tunnel;
         String name, ref;
         float[][] pts;
@@ -551,10 +553,16 @@ public class OfflineMap {
                 if (id < 0 || id >= wayK.length) return;
                 tagIds[t] = id;
             }
+            float hM = 0, minM = 0, lv = 0, minLv = 0;
             for (int t = 0; t < nt; t++) {
                 int id = tagIds[t];
-                skipVarValue(b, wayV[id], wayK[id]);
-                if ("tunnel".equals(wayK[id]) && !"no".equals(wayV[id])) tunnel = true;
+                String k = wayK[id];
+                if ("height".equals(k) || "min_height".equals(k) || "building:levels".equals(k) || "building:min_level".equals(k)) {
+                    float f = num(readTagVar(b, wayV[id], k, true));
+                    if ("height".equals(k)) hM = f; else if ("min_height".equals(k)) minM = f;
+                    else if ("building:levels".equals(k)) lv = f; else minLv = f;
+                } else skipVarValue(b, wayV[id], k);
+                if ("tunnel".equals(k) && !"no".equals(wayV[id])) tunnel = true;
             }
             int kind = classify(tagIds, nt, z);
             if (kind == 0) { b.p = end; continue; }
@@ -591,10 +599,56 @@ public class OfflineMap {
                 if (maxx < -margin || minx > size + margin || maxy < -margin || miny > size + margin) continue;
                 W w = new W();
                 w.kind = kind; w.layer = layer; w.tunnel = tunnel; w.name = name; w.ref = ref; w.pts = pts;
+                if (kind == BUILDING) {
+                    w.h = hM > 0 ? hM : lv > 0 ? lv * 3.2f + 1f : 0;
+                    w.minH = minM > 0 ? minM : minLv > 0 ? minLv * 3.2f : 0;
+                }
                 out.ways.add(w);
             }
             b.p = end;
         }
+    }
+
+    private static float num(String v) {
+        if (v == null) return 0;
+        try { return Float.parseFloat(v.replaceAll("[^0-9.]", "")); } catch (Throwable e) { return 0; }
+    }
+
+    // ── CR-V: edificios 3D (formas y alturas del mapa descargado), por tesela de zoom 16, en segundo plano ──
+    /** Un edificio: alturas en metros (h = 0: el mapa no la tiene) y contornos en px de la tesela (0..256). */
+    static final class Bld { float h, minH; float[][] rings; float cx, cy; }
+    private final java.util.LinkedHashMap<Long, List<Bld>> bldCache = new java.util.LinkedHashMap<Long, List<Bld>>(96, 0.75f, true) {
+        @Override protected boolean removeEldestEntry(Map.Entry<Long, List<Bld>> e) { return size() > 80; }
+    };
+    private final java.util.HashSet<Long> bldPending = new java.util.HashSet<Long>();
+    private static final java.util.concurrent.ExecutorService BLD = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** Edificios de la tesela z16 (x, y), o null mientras se leen (luego corre «ready»). */
+    List<Bld> buildings(final int x, final int y, final Runnable ready) {
+        final long key = ((long) x << 32) | (y & 0xffffffffL);
+        synchronized (bldCache) {
+            List<Bld> l = bldCache.get(key);
+            if (l != null || bldPending.contains(key)) return l;
+            bldPending.add(key);
+        }
+        BLD.execute(new Runnable() { public void run() {
+            List<Bld> out = new ArrayList<Bld>();
+            try {
+                Data d = read(16, x, y, 256f);
+                for (W w : d.ways) {
+                    if (w.kind != BUILDING || w.pts == null || w.pts.length == 0 || w.pts[0].length < 6) continue;
+                    Bld bl = new Bld();
+                    bl.h = w.h; bl.minH = w.minH; bl.rings = w.pts;
+                    float[] p = w.pts[0];
+                    for (int i = 0; i < p.length; i += 2) { bl.cx += p[i]; bl.cy += p[i + 1]; }
+                    bl.cx /= p.length / 2; bl.cy /= p.length / 2;
+                    out.add(bl);
+                }
+            } catch (Throwable ignored) { }
+            synchronized (bldCache) { bldCache.put(key, out); bldPending.remove(key); }
+            if (ready != null) ready.run();
+        }});
+        return null;
     }
 
     static final int FLAG_TOLL = 1;
