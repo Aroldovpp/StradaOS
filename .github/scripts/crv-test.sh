@@ -342,7 +342,7 @@ if [ -f maryland.map ] && [ -f route-baltimore.json ]; then
     note "$SC: $(dlog | grep "carriles: ruta con" | tail -1)"
     go crv-nav-dump 3
     go "mapa-zoom:17" 2
-    MPS=$(python3 -c "import json;d=json.load(open('expected-$SC.json'))['distance'];b=30 if '$SC'=='us50' else 16;print(round(max(b, min(40, d/140)),1))")
+    MPS=$(python3 -c "import json;d=json.load(open('expected-$SC.json'))['distance'];b=30 if '$SC'=='us50' else 16;print(round(max(b, min(45, d/150)),1))")
     note "$SC drive: $(python3 -c "import json;print(round(json.load(open('expected-$SC.json'))['distance']))") m at $MPS m/s"
     adb shell "screenrecord --time-limit 170 --bit-rate 6000000 /sdcard/drive.mp4" </dev/null & REC=$!
     sleep 2; adb shell dumpsys gfxinfo $PKG reset >/dev/null; go "crv-sim-drive:$MPS" 1

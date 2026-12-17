@@ -95,6 +95,7 @@ final class Lanes {
         int a = (int) Math.floor(qLat / CELL), b = (int) Math.floor(qLon / CELL);
         String best = null;
         double bestD = 25;   // metres
+        java.util.HashSet<String> seen = new java.util.HashSet<String>();
         for (int da = -1; da <= 1; da++) for (int db = -1; db <= 1; db++) {
             List<int[]> cell = grid.get(key(a + da, b + db));
             if (cell == null) continue;
@@ -108,10 +109,16 @@ final class Lanes {
                 String[] t = tags.get(ws[0]);
                 String lanes = diff < 35 ? t[0] : diff > 145 ? t[1] : null;
                 if (lanes == null || lanes.length() == 0) continue;
+                // OSM lanes describe the approach to the END of that way (in the direction of travel): only use them
+                // when this maneuver is at that end, like the routers do
+                int last = g.length / 2 - 1, endI = diff < 35 ? last : 0;
+                if (dist(mLat, mLon, g[2 * endI], g[2 * endI + 1]) > 20) continue;
+                seen.add(lanes);
                 best = lanes;
                 bestD = d;
             }
         }
+        if (seen.size() > 1) return null;   // two different lane sets could apply: unclear, show the turn alone
         return best == null ? null : masks(best, icon);
     }
 
