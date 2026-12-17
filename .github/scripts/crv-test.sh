@@ -239,7 +239,9 @@ adb shell run-as $COMP cat shared_prefs/relay.xml > $OUT/companion-prefs.xml 2>/
 
 # ───────── 9. co-pilot voice (bundled, offline) ─────────
 mkdir -p $OUT/voice
-said() { adb shell run-as $PKG cat files/copilot-said.txt 2>/dev/null | grep -c "ms="; }
+# what the co-pilot said (its own file); read again if the read comes back empty (run-as is sometimes flaky)
+saidfile() { local t; for t in 1 2 3 4 5; do adb shell run-as $PKG cat files/copilot-said.txt </dev/null 2>/dev/null > $OUT/said.tmp; [ -s $OUT/said.tmp ] && break; sleep 1; done; cat $OUT/said.tmp; }
+said() { saidfile | grep -c "ms="; }
 wait_said() { local n0=$1 w; for w in $(seq 1 90); do [ "$(said)" -gt "$n0" ] && return 0; sleep 2; done; return 1; }
 go crv-home 3
 go ajustes:7 5
@@ -268,7 +270,7 @@ check "«Clean» saves" 'pref copilot_sound | grep -q clean'
 n0=$(said); go "crv-copilot-say:In 900 feet, turn left onto Dover Rd & 3rd St" 1
 check "a new street name is made on the stereo and spoken" 'wait_said $n0'
 adb exec-out run-as $PKG cat files/copilot-say.wav > $OUT/voice/clean-live.wav
-note "live line: $(adb shell run-as $PKG cat files/copilot-said.txt | tail -1)"
+note "live line: $(saidfile | tail -1)"
 go ajustes:7 5; tap_text "Helmet radio"
 check "«Helmet radio» saves" 'pref copilot_sound | grep -q radio'
 # Preview voice → Turn / Reroute / Arrival
@@ -279,7 +281,7 @@ if tap_text "Preview voice"; then
   check "Preview voice offers «Reroute»" '[ -n "$(find_text "Reroute")" ]'
   check "Preview voice offers «Arrival»" '[ -n "$(find_text "Arrival")" ]'
   n0=$(said); xy=$(find_text "Reroute"); [ -n "$xy" ] && adb shell input tap $xy
-  check "tapping «Reroute» plays the reroute sample" 'wait_said $n0 && adb shell run-as $PKG cat files/copilot-said.txt | tail -1 | grep -q "Missed it. New route plotted. In five hundred feet, turn left onto Dover Street."'
+  check "tapping «Reroute» plays the reroute sample" 'wait_said $n0 && saidfile | tail -1 | grep -q "Missed it. New route plotted. In five hundred feet, turn left onto Dover Street."'
   adb shell input keyevent 4
 else fail "Map & weather shows «Preview voice» (co-pilot)"; fi
 # phone turns (what the Companion relays from Google Maps / Waze)
@@ -295,7 +297,9 @@ pn "Rerouting…|" say
 pn "Take exit 41 toward Easton|in 1.2 mi" say
 pn "Talbot Health Center|Arrive on the right · 300 ft" say
 pn "||end"
-adb shell run-as $PKG cat files/copilot-said.txt | tail -n $(( $(said) - N0 )) > $OUT/voice/phone-raw.txt
+saidfile | grep "ms=" > $OUT/voice/said-all.txt
+note "co-pilot said-file: $(wc -l < $OUT/voice/said-all.txt) lines, $N0 before the phone turns"
+tail -n +$(( N0 + 1 )) $OUT/voice/said-all.txt > $OUT/voice/phone-raw.txt
 sed 's/ | ms=.*//' $OUT/voice/phone-raw.txt > $OUT/voice/phone-turns.txt
 sed -n 's/.*| ms=\([0-9]*\).*/\1 ms/p' $OUT/voice/phone-raw.txt | paste -sd ' ' > $OUT/voice/phone-turns-ms.txt
 note "time to make each phone call on the emulator: $(cat $OUT/voice/phone-turns-ms.txt)"
