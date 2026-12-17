@@ -290,15 +290,16 @@ pn "Rerouting…|" say
 pn "Take exit 41 toward Easton|in 1.2 mi" say
 pn "Talbot Health Center|Arrive on the right · 300 ft" say
 pn "||end"
-logs | grep "PRUEBA copiloto dijo:" | tail -n $(( $(said) - N0 )) | sed 's/.*dijo: //; s/ | ms=.*//' > $OUT/voice/phone-turns.txt
-logs | grep "PRUEBA copiloto dijo:" | tail -n $(( $(said) - N0 )) | grep -o "ms=[0-9]*" | tr '\n' ' ' > $OUT/voice/phone-turns-ms.txt
+logs | grep "PRUEBA copiloto dijo:" | tail -n $(( $(said) - N0 )) > $OUT/voice/phone-raw.txt
+sed 's/.*dijo: //; s/ | ms=.*//' $OUT/voice/phone-raw.txt > $OUT/voice/phone-turns.txt
+sed -n 's/.*| ms=\([0-9]*\).*/\1 ms/p' $OUT/voice/phone-raw.txt | paste -sd ' ' > $OUT/voice/phone-turns-ms.txt
 note "time to make each phone call on the emulator: $(cat $OUT/voice/phone-turns-ms.txt)"
 cat $OUT/voice/phone-turns.txt | while read l; do note "phone turn → $l"; done
 check "phone: first turn starts with a personality line" 'grep -qx "Route locked. Moving out. In half a mile, turn right onto North Washington Street." $OUT/voice/phone-turns.txt'
 check "phone: 900 ft call" 'grep -qx "In nine hundred feet, turn right onto North Washington Street." $OUT/voice/phone-turns.txt'
 check "phone: no call at 0.3 mi (no chatter)" '! grep -q "Zero point\|point three" $OUT/voice/phone-turns.txt'
 check "phone: call at the turn" 'grep -qx "Turn right onto North Washington Street." $OUT/voice/phone-turns.txt'
-check "phone: reroute line" 'grep -qx "Missed it. New route plotted." $OUT/voice/phone-turns.txt'
+check "phone: reroute line (one of the three)" 'grep -qx "Missed it. New route plotted.\|Change of plans. I.ve got another way.\|Detour. Adjusting course." $OUT/voice/phone-turns.txt'
 check "phone: exit" 'grep -qx "In a mile, take exit forty one toward Easton. Stay sharp." $OUT/voice/phone-turns.txt'
 check "phone: arrival" 'grep -q "^Talbot Health Center, on your right. \(Objective reached. Good work.\|We.re here. Stand down.\|Destination secured.\)$" $OUT/voice/phone-turns.txt'
 # smoothness numbers (software-rendered emulator: for comparison between builds only)
