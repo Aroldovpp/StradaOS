@@ -22,7 +22,8 @@ sleep 10
 adb shell input keyevent 82 || true
 adb shell settings put global window_animation_scale 0; adb shell settings put global transition_animation_scale 0
 
-go() { adb shell am start -n $ACT --es prueba "$1" >/dev/null 2>&1; sleep "${2:-4}"; }
+# the value is quoted for the device's shell too (texts with spaces, «|», «&»)
+go() { adb shell "am start -n $ACT --es prueba '$1'" >/dev/null 2>&1; sleep "${2:-4}"; }
 shot() { adb shell screencap -p /data/local/tmp/s.png && adb pull /data/local/tmp/s.png "$OUT/$1.png" >/dev/null; }
 prefs() { adb shell run-as $PKG cat shared_prefs/launcher.xml 2>/dev/null; }
 pref() { prefs | grep -o "name=\"$1\"[^>]*>[^<]*<\|name=\"$1\" value=\"[^\"]*\"" | head -1; }
@@ -42,8 +43,8 @@ for m in re.finditer(r'<node [^>]*>', x):
 P
 }
 # scroll the settings page down until the text shows; 0 = found
-top() { for k in 1 2 3 4 5 6 7 8 9 10; do adb shell input swipe 640 150 640 580 120; done; sleep 1; }
-seek() { top; for k in $(seq 1 16); do dumpui; [ -n "$(find_text "$1")" ] && return 0; adb shell input swipe 640 500 640 170 350; sleep 1; done; return 1; }
+top() { local k; for k in 1 2 3 4 5 6 7 8 9 10; do adb shell input swipe 640 150 640 580 120; done; sleep 1; }
+seek() { local k; top; for k in $(seq 1 16); do dumpui; [ -n "$(find_text "$1")" ] && return 0; adb shell input swipe 640 500 640 170 350; sleep 1; done; return 1; }
 tap_text() { seek "$1" || return 1; xy=$(find_text "$1"); adb shell input tap $xy; sleep 2; return 0; }
 crashed() { adb logcat -d -b crash 2>/dev/null | grep -q "FATAL EXCEPTION"; }
 
@@ -234,7 +235,7 @@ adb shell run-as $COMP cat shared_prefs/relay.xml > $OUT/companion-prefs.xml 2>/
 # ───────── 9. co-pilot voice (bundled, offline) ─────────
 mkdir -p $OUT/voice
 said() { logs | grep -c "PRUEBA copiloto dijo:"; }
-wait_said() { local n0=$1; for k in $(seq 1 90); do [ "$(said)" -gt "$n0" ] && return 0; sleep 2; done; return 1; }
+wait_said() { local n0=$1 w; for w in $(seq 1 90); do [ "$(said)" -gt "$n0" ] && return 0; sleep 2; done; return 1; }
 go crv-home 3
 go ajustes:7 5
 tap_text "Co-pilot"
@@ -249,11 +250,11 @@ for t in "Co-pilot sound" "Helmet radio" "Clean" "Read the phone's turns" "Co-pi
 done
 shot 14-settings-copilot
 # the three samples, recorded as the app plays them (helmet radio)
-for k in turn reroute arrival; do
-  n0=$(said); go crv-copilot-sample:$k 1
-  check "sample «$k» is spoken" 'wait_said $n0'
-  adb exec-out run-as $PKG cat files/copilot-$k.wav > $OUT/voice/radio-$k.wav
-  check "sample «$k» audio saved" '[ $(stat -c %s $OUT/voice/radio-$k.wav) -gt 40000 ]'
+for smp in turn reroute arrival; do
+  n0=$(said); go crv-copilot-sample:$smp 1
+  check "sample «$smp» is spoken" 'wait_said $n0'
+  adb exec-out run-as $PKG cat files/copilot-$smp.wav > $OUT/voice/radio-$smp.wav
+  check "sample «$smp» audio saved" '[ $(stat -c %s $OUT/voice/radio-$smp.wav) -gt 40000 ]'
 done
 logs | grep "PRUEBA copiloto dijo:" | tail -3 | while read l; do note "${l#*PRUEBA }"; done
 # clean sound + a street name made live on the stereo (not pre-recorded)
@@ -278,25 +279,28 @@ if tap_text "Preview voice"; then
 else fail "Map & weather shows «Preview voice» (co-pilot)"; fi
 # phone turns (what the Companion relays from Google Maps / Waze)
 go crv-home 3
-pn() { go "crv-phone-nav:$1" 2; }
-n0=$(said)
-pn "0.5 mi|Turn right onto N Washington St"
+# like in the car: an update every few seconds; the ones that call out a turn are waited for
+pn() { local n0=$(said); go "crv-phone-nav:$1" 1; if [ "$2" = say ]; then wait_said $n0 || note "no call after «$1»"; else sleep 3; fi; }
+N0=$(said)
+pn "0.5 mi|Turn right onto N Washington St" say
 pn "0.3 mi|Turn right onto N Washington St"
-pn "900 ft|Turn right onto N Washington St"
-pn "200 ft|Turn right onto N Washington St"
-pn "Rerouting…|"
-pn "Take exit 41 toward Easton|in 1.2 mi"
-pn "Talbot Health Center|Arrive on the right · 300 ft"
+pn "900 ft|Turn right onto N Washington St" say
+pn "200 ft|Turn right onto N Washington St" say
+pn "Rerouting…|" say
+pn "Take exit 41 toward Easton|in 1.2 mi" say
+pn "Talbot Health Center|Arrive on the right · 300 ft" say
 pn "||end"
-for k in $(seq 1 60); do [ $(( $(said) - n0 )) -ge 6 ] && break; sleep 2; done
-logs | grep "PRUEBA copiloto dijo:" | tail -6 | sed 's/.*dijo: //; s/ | ms=.*//' > $OUT/voice/phone-turns.txt
+logs | grep "PRUEBA copiloto dijo:" | tail -n $(( $(said) - N0 )) | sed 's/.*dijo: //; s/ | ms=.*//' > $OUT/voice/phone-turns.txt
+logs | grep "PRUEBA copiloto dijo:" | tail -n $(( $(said) - N0 )) | grep -o "ms=[0-9]*" | tr '\n' ' ' > $OUT/voice/phone-turns-ms.txt
+note "time to make each phone call on the emulator: $(cat $OUT/voice/phone-turns-ms.txt)"
 cat $OUT/voice/phone-turns.txt | while read l; do note "phone turn → $l"; done
 check "phone: first turn starts with a personality line" 'grep -qx "Route locked. Moving out. In half a mile, turn right onto North Washington Street." $OUT/voice/phone-turns.txt'
 check "phone: 900 ft call" 'grep -qx "In nine hundred feet, turn right onto North Washington Street." $OUT/voice/phone-turns.txt'
+check "phone: no call at 0.3 mi (no chatter)" '! grep -q "Zero point\|point three" $OUT/voice/phone-turns.txt'
 check "phone: call at the turn" 'grep -qx "Turn right onto North Washington Street." $OUT/voice/phone-turns.txt'
 check "phone: reroute line" 'grep -qx "Missed it. New route plotted." $OUT/voice/phone-turns.txt'
 check "phone: exit" 'grep -qx "In a mile, take exit forty one toward Easton. Stay sharp." $OUT/voice/phone-turns.txt'
-check "phone: arrival" 'grep -qx "Talbot Health Center, on your right. Objective reached. Good work." $OUT/voice/phone-turns.txt || grep -q "Talbot Health Center, on your right." $OUT/voice/phone-turns.txt'
+check "phone: arrival" 'grep -q "^Talbot Health Center, on your right. \(Objective reached. Good work.\|We.re here. Stand down.\|Destination secured.\)$" $OUT/voice/phone-turns.txt'
 # smoothness numbers (software-rendered emulator: for comparison between builds only)
 adb shell dumpsys gfxinfo $PKG reset >/dev/null
 go ajustes:7 4; for k in 1 2 3; do adb shell input swipe 640 500 640 170 300; done; go crv-home 3

@@ -129,11 +129,18 @@ final class CoPilot {
     }
 
     /** Plays the lines in order. «record» (tests) also saves the final audio as files/«record».wav. */
-    static void say(final Context ctx, final List<String[]> lines, final String record) {
+    static void say(final Context ctx, final List<String[]> lines, final String record) { say(ctx, lines, record, false); }
+
+    private static final java.util.concurrent.atomic.AtomicLong turnGen = new java.util.concurrent.atomic.AtomicLong();
+
+    /** «turnCall»: a distance call for the current turn; if a newer one comes while it waits, only the newer is said. */
+    static void say(final Context ctx, final List<String[]> lines, final String record, final boolean turnCall) {
         final Context app = ctx.getApplicationContext();
         if (state == 0) warm(app);
         final long asked = SystemClock.elapsedRealtime();
+        final long gen = turnCall ? turnGen.incrementAndGet() : -1;
         SYN.execute(new Runnable() { public void run() {
+            if (turnCall && gen != turnGen.get()) { Guard.log("PRUEBA copiloto: reemplazado por uno más nuevo"); return; }
             long t0 = SystemClock.elapsedRealtime();
             List<float[]> parts = new ArrayList<float[]>();
             int sr = 24000;
@@ -180,6 +187,21 @@ final class CoPilot {
     }
 
     private static float[] render(String text, float speed) {
+        Map<String, short[]> b0 = bank;
+        int cm = text.indexOf(", ");
+        if (text.startsWith("In ") && cm > 3 && cm < 40 && (b0 == null || !b0.containsKey(norm(text)))) {
+            float[] pre = render1(text.substring(0, cm + 1), speed), rest = render1(text.substring(cm + 2), speed);
+            if (pre == null || rest == null) return null;
+            int sr = engine != null ? engine.sampleRate() : bankRate;
+            float[] o = new float[pre.length + (int) (sr * 0.10f * DEPTH) + rest.length];
+            System.arraycopy(pre, 0, o, 0, pre.length);
+            System.arraycopy(rest, 0, o, o.length - rest.length, rest.length);
+            return o;
+        }
+        return render1(text, speed);
+    }
+
+    private static float[] render1(String text, float speed) {
         String key = norm(text);
         Map<String, short[]> b = bank;
         if (b != null && b.containsKey(key)) {
@@ -310,7 +332,7 @@ final class CoPilot {
             else if (++counter % 5 == 0) lines.add(new String[]{COPY, "s"});
             navLastFt = ft;
             say(c, lines, null);
-            prepare(c, withDistance(instr, 300));   // the final call, ready ahead
+            prepare(c, withDistance(instr, 0));   // the turn part, ready for the next calls
             return;
         }
         if (ft < 0 || navLastFt < 0) { navLastFt = ft; return; }
@@ -319,7 +341,7 @@ final class CoPilot {
         for (int mk : marks) {
             if (ft <= mk && navLastFt > mk * 1.25) {
                 navLastFt = ft;
-                say(c, one(withDistance(instr, mk == 300 ? 0 : ft), "n"), null);
+                say(c, one(withDistance(instr, mk == 300 ? 0 : ft), "n"), null, true);
                 return;
             }
         }
