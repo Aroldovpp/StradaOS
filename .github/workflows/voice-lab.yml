@@ -5,29 +5,22 @@ on:
 permissions:
   contents: write
 jobs:
-  samples:
+  probe:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env: { GH_TOKEN: '${{ github.token }}' }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.11' }
-      - name: Tools
+      - run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q sherpa-onnx soundfile numpy
+          curl -fsSL -o voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+          bash .github/voice-lab/probe.sh
+      - if: always()
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
-          pip install -q kokoro-onnx soundfile numpy faster-whisper
-          B=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
-          curl -fsSL --retry 3 -o kokoro-v1.0.int8.onnx $B/kokoro-v1.0.int8.onnx
-          curl -fsSL --retry 3 -o voices-v1.0.bin $B/voices-v1.0.bin
-          ls -la *.onnx *.bin
-      - name: Render and check
-        run: python .github/voice-lab/make_samples.py 2>&1 | tee render.log
-      - name: Save to the crvtest-data branch (voice-samples/)
-        if: always()
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: |
-          mkdir pub && cd pub && git init -q -b crvtest-data
-          git config user.name github-actions; git config user.email github-actions@users.noreply.github.com
+          rm -rf probe/aar probe/cls probe/*.aar probe/*.tar.bz2 probe/kokoro*
+          mkdir pub && cd pub && git init -q -b crvtest-data && git config user.name github-actions && git config user.email a@b.c
           git fetch -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" crvtest-data && git checkout -q FETCH_HEAD -- .
-          mkdir -p voice-samples && cp -r ../out/* voice-samples/ 2>/dev/null; cp ../render.log voice-samples/ 2>/dev/null || true
-          git add -A && git commit -q -m "voice samples ${GITHUB_SHA::7}" && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:crvtest-data
+          rm -rf voice-probe && cp -r ../probe voice-probe && git add -A && git commit -qm probe && git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:crvtest-data
