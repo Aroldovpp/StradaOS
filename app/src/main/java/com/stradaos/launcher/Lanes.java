@@ -70,13 +70,14 @@ final class Lanes {
         int filled = 0, tried = 0;
         for (int i = 1; i < r.steps.size() && i < r.stepPtIdx.length; i++) {
             Nav.Step st = r.steps.get(i);
-            if (st.lanes != null || st.icon == 9 || st.icon == 8) continue;
+            // lanes only before real turns, exits and splits (not on «keep straight / road changes name»)
+            if (st.lanes != null || st.icon == 9 || st.icon == 8 || st.icon == 0) continue;
             tried++;
             int[] l = forStep(r, r.stepPtIdx[i], st.icon);
             if (l != null) { st.lanes = l; filled++; }
         }
         lastFilled = filled; lastTried = tried;
-        Guard.log("PRUEBA carriles: ruta con " + tried + " maniobras, " + filled + " con carriles");
+        tlog(c, "carriles: ruta con " + tried + " maniobras, " + filled + " con carriles");
     }
 
     private static int[] forStep(Nav.Route r, int idx, int icon) {

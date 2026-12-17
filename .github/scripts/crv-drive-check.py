@@ -26,6 +26,8 @@ for ef in sorted(glob.glob("crvtest/drive-expected-*.json")):
         _, idx, ln = m
         got = [k for k, t in enumerate(ln.split("|")) if t.startswith("*")] if ln != "none" else []
         where = f"{sc} step {idx} ({e['type']} {e['mod']} onto {e['name'] or 'unnamed'})"
+        if e["type"] in ("new name", "continue") and not e["mod"].endswith(("left", "right")):
+            res(ln == "none", f"{where}: straight ahead, no lanes shown"); continue
         if e["lanes"] and e["valid"]:
             # wherever the map has lanes, StradaOS must light exactly the lanes OSRM says (or show none, never wrong ones)
             ok = ln == "none" or (len(ln.split("|")) == e["lanes"] and got == e["valid"])

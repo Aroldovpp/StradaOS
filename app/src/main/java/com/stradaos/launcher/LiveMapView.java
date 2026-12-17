@@ -2091,7 +2091,7 @@ public class LiveMapView extends View {
         float ts16 = (float) (ts / k16);
         double mPerTile16 = 40075016.686 * Math.cos(Math.toRadians(dLat)) / 65536.0;
         float pxPerM = (float) (ts16 / mPerTile16);
-        int rad = Math.max(1, Math.min(4, (int) Math.ceil(Math.max(w, h) * 1.25f / ts16)));
+        int rad = Math.max(1, Math.min(3, (int) Math.ceil(Math.max(w, h) * 1.1f / ts16)));
         float br = rot ? (float) Math.toRadians(-mapBr) : 0, cb = (float) Math.cos(br), sb = (float) Math.sin(br);
         bList.clear(); bRef.clear();
         int ctx = (int) Math.floor(cX16), cty = (int) Math.floor(cY16);
@@ -2117,7 +2117,7 @@ public class LiveMapView extends View {
         int roofC = light ? 0xFFF4F1EC : 0xFF3F4E70, litC = light ? 0xFFD8D1C6 : 0xFF2E3B5A, shadeC = light ? 0xFFA9A196 : 0xFF151C2D;
         bEdge.setStyle(Paint.Style.STROKE); bEdge.setStrokeWidth(Math.max(1f, s * 0.8f));
         bEdge.setColor(light ? 0x33000000 : 0x5522D3EE);
-        int drawn = 0, maxB = 700;
+        int drawn = 0, maxB = 450;
         float[] px = new float[256], py = new float[256], qx = new float[256], qy = new float[256];
         for (int oi = Math.max(0, order.length - maxB); oi < order.length; oi++) {
             OfflineMap.Bld b = bRef.get(order[oi]);

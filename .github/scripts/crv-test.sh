@@ -332,13 +332,14 @@ if [ -f maryland.map ] && [ -f route-baltimore.json ]; then
   adb shell am force-stop $COMP   # only the simulated car moves (the Companion relays this same device's GPS)
   for SC in easton us50 baltimore; do
     [ -f route-$SC.json ] || { note "no $SC route"; continue; }
-    adb shell run-as $PKG sh -c "rm -f files/drive-log.txt"
+    adb shell run-as $PKG rm -f files/drive-log.txt
     START=$(python3 -c "import json;s=json.load(open('expected-$SC.json'))['steps'][0];print(s['lon'],s['lat'])")
     adb emu geo fix $START >/dev/null; sleep 2
     adb push route-$SC.json /data/local/tmp/route.json >/dev/null; adb shell chmod 644 /data/local/tmp/route.json
     adb shell run-as $PKG cp /data/local/tmp/route.json files/route.json
     go "crv-sim-route:/data/data/$PKG/files/route.json" 6
-    for k in $(seq 1 40); do dlog | grep -q "nav:" && break; logs | grep -q "PRUEBA carriles: ruta con" && break; sleep 2; done
+    for k in $(seq 1 40); do dlog | grep -q "carriles: ruta con" && break; sleep 2; done
+    note "$SC: $(dlog | grep "carriles: ruta con" | tail -1)"
     go crv-nav-dump 3
     go "mapa-zoom:17" 2
     MPS=$(python3 -c "import json;d=json.load(open('expected-$SC.json'))['distance'];b=30 if '$SC'=='us50' else 16;print(round(max(b, min(40, d/140)),1))")
