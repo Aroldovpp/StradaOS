@@ -346,7 +346,7 @@ if [ -f maryland.map ] && [ -f route-baltimore.json ]; then
     note "$SC drive: $(python3 -c "import json;print(round(json.load(open('expected-$SC.json'))['distance']))") m at $MPS m/s"
     adb shell "screenrecord --time-limit 170 --bit-rate 6000000 /sdcard/drive.mp4" </dev/null & REC=$!
     sleep 2; adb shell dumpsys gfxinfo $PKG reset >/dev/null; go "crv-sim-drive:$MPS" 1
-    for k in $(seq 1 85); do
+    for k in $(seq 1 120); do
       sleep 2
       [ $((k % 6)) = 0 ] && adb shell screencap -p /sdcard/f.png </dev/null && adb pull /sdcard/f.png $OUT/drive-$SC-$(printf %03d $k).png >/dev/null
       [ $((k % 8)) = 0 ] && go crv-nav-dump 0
@@ -361,7 +361,7 @@ if [ -f maryland.map ] && [ -f route-baltimore.json ]; then
     check "$SC: the simulated drive reached the end of the route" 'logs | tail -40 | grep -q "simulación: llegó"'
     check "$SC: map drew 3D buildings" 'grep -o "edificios=[0-9]*" $OUT/drive-log-$SC.txt | grep -qv "edificios=0$"'
     note "$SC buildings per frame: $(grep -o "edificios=[0-9]*" $OUT/drive-log-$SC.txt | tr '\n' ' ')"
-    go crv-sim-stop 1
+    go crv-sim-stop 1; go crv-nav-stop 2
   done
   # phone-first mode: 3D map + the phone's turn banner; no lanes or route line (the phone doesn't send them)
   go crv-nav-app:phone 4

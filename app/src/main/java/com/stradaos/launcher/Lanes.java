@@ -71,7 +71,7 @@ final class Lanes {
         for (int i = 1; i < r.steps.size() && i < r.stepPtIdx.length; i++) {
             Nav.Step st = r.steps.get(i);
             // lanes only before real turns, exits and splits (not on «keep straight / road changes name»)
-            if (st.lanes != null || st.icon == 9 || st.icon == 8 || st.icon == 0) continue;
+            if (st.lanes != null || st.icon == 9 || st.icon == 8 || st.icon == 0 || st.merge) continue;
             tried++;
             int[] l = forStep(r, r.stepPtIdx[i], st.icon);
             if (l != null) { st.lanes = l; filled++; }

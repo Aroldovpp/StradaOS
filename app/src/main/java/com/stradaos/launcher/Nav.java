@@ -97,6 +97,8 @@ public class Nav {
         public int icon;
         public String street, instruction;
         public int[] lanes;
+        /** CR-V: merge or on-ramp (no lane guidance there). */
+        public boolean merge;
     }
 
     public static class Route {
@@ -1688,6 +1690,7 @@ public class Nav {
                                 st.instruction = st.street.length() > 0 ? "Parada: " + st.street : "Parada intermedia";
                             } else {
                                 st.icon = maneuverIcon(type, mod);
+                                st.merge = "merge".equals(type) || "on ramp".equals(type);
                                 st.instruction = maneuverText(type, mod, exit, st.street);
                             }
                             JSONArray ints = sObj.optJSONArray("intersections");

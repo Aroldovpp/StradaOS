@@ -1494,12 +1494,15 @@ public class Main extends Activity {
                     Nav.Route r = Nav.simRoute(new String(buf, "UTF-8"));
                     // StradaOS's own routes need «Navigation app: StradaOS» (otherwise the launcher stops them on purpose)
                     prefs.edit().putString("nav_app", "internal").apply();
+                    simHold = true;
                     Nav.activate(Main.this, r);
+                    simStartFix();
                     rebuild();
                     Guard.log("PRUEBA simulación: ruta de " + r.steps.size() + " pasos, " + Math.round(r.totalDistM) + " m");
                 }
                 else if (v.startsWith("crv-sim-drive:")) simDrive(Float.parseFloat(v.substring(14)));
-                else if ("crv-sim-stop".equals(v)) simDriving = false;
+                else if ("crv-sim-stop".equals(v)) { simDriving = false; simHold = false; }
+                else if ("crv-nav-stop".equals(v)) { Nav.stop(Main.this); rebuild(); }
                 else if (v.startsWith("crv-nav-app:")) { prefs.edit().putString("nav_app", v.substring(12)).apply(); rebuild(); }
                 else if ("crv-nav-dump".equals(v)) {
                     Nav.Route r = Nav.active;
@@ -11532,7 +11535,7 @@ public class Main extends Activity {
         public void onLocationChanged(Location l) {
             if (!validLoc(l)) return;   // 0,0 sin señal (#37): cuenta como «sin GPS»
             // CR-V pruebas: mientras corre la simulación, solo cuentan sus posiciones (el emulador repite su última)
-            if (simDriving && (l.getExtras() == null || !l.getExtras().getBoolean("crv_sim", false))) return;
+            if ((simDriving || simHold) && (l.getExtras() == null || !l.getExtras().getBoolean("crv_sim", false))) return;
             if (!"phone".equals(l.getProvider())) lastOwnFix = SystemClock.elapsedRealtime();   // CR-V
             lastFix = SystemClock.elapsedRealtime();
             lastFixAny = lastFix;
@@ -12497,7 +12500,21 @@ public class Main extends Activity {
     private long phoneNavAt;
 
     private String laneLogged = "";
-    private volatile boolean simDriving;
+    private volatile boolean simDriving, simHold;
+
+    /** CR-V tests: one position at the start of the active route, heading along it (so nothing re-plans from an old spot). */
+    private void simStartFix() {
+        Nav.Route r = Nav.active;
+        if (r == null || r.pts == null || r.pts.length < 4) return;
+        Location l = new Location(LocationManager.GPS_PROVIDER);
+        l.setLatitude(r.pts[0]); l.setLongitude(r.pts[1]);
+        double dy = r.pts[2] - r.pts[0], dx = (r.pts[3] - r.pts[1]) * Math.cos(Math.toRadians(r.pts[0]));
+        l.setBearing((float) ((Math.toDegrees(Math.atan2(dx, dy)) + 360) % 360));
+        l.setSpeed(0f); l.setAccuracy(4f); l.setTime(System.currentTimeMillis());
+        if (SDK >= 17) l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
+        Bundle ex = new Bundle(); ex.putBoolean("crv_sim", true); l.setExtras(ex);
+        gpsListener.onLocationChanged(l);
+    }
 
     /** CR-V tests: drives along the active route (positions with heading, like the GPS), «mps» metres per second. */
     private void simDrive(final float mps) {
