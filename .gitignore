@@ -19,3 +19,7 @@ keystore.properties
 # Sistema
 .DS_Store
 Thumbs.db
+
+# CR-V: voz del copiloto, la genera crv-apk.yml (no se sube)
+app/libs/sherpa-onnx.aar
+app/src/main/assets/copilot/

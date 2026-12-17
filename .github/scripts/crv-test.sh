@@ -231,6 +231,78 @@ else
 fi
 adb shell run-as $COMP cat shared_prefs/relay.xml > $OUT/companion-prefs.xml 2>/dev/null
 
+# ───────── 9. co-pilot voice (bundled, offline) ─────────
+mkdir -p $OUT/voice
+said() { logs | grep -c "PRUEBA copiloto dijo:"; }
+wait_said() { local n0=$1; for k in $(seq 1 90); do [ "$(said)" -gt "$n0" ] && return 0; sleep 2; done; return 1; }
+go crv-home 3
+go ajustes:7 5
+tap_text "Co-pilot"
+go crv-copilot-warm 2
+for k in $(seq 1 120); do logs | grep -q "PRUEBA copiloto listo\|PRUEBA copiloto no disponible" && break; sleep 2; done
+check "co-pilot voice loads from the APK, offline" 'logs | grep -q "PRUEBA copiloto listo"'
+note "co-pilot voice load on the emulator (first time includes unpacking): $(logs | grep -o "PRUEBA copiloto listo.*" | tail -1)"
+logs | grep "copiloto no disponible" | tail -2 | while read l; do note "$l"; done
+go ajustes:7 5
+for t in "Co-pilot sound" "Helmet radio" "Clean" "Read the phone's turns" "Co-pilot voice" "Ready, offline" "Preview voice"; do
+  check "Map & weather shows «$t»" 'seek "$t"'
+done
+shot 14-settings-copilot
+# the three samples, recorded as the app plays them (helmet radio)
+for k in turn reroute arrival; do
+  n0=$(said); go crv-copilot-sample:$k 1
+  check "sample «$k» is spoken" 'wait_said $n0'
+  adb exec-out run-as $PKG cat files/copilot-$k.wav > $OUT/voice/radio-$k.wav
+  check "sample «$k» audio saved" '[ $(stat -c %s $OUT/voice/radio-$k.wav) -gt 40000 ]'
+done
+logs | grep "PRUEBA copiloto dijo:" | tail -3 | while read l; do note "${l#*PRUEBA }"; done
+# clean sound + a street name made live on the stereo (not pre-recorded)
+go ajustes:7 5; tap_text "Clean"
+check "«Clean» saves" 'pref copilot_sound | grep -q clean'
+n0=$(said); go "crv-copilot-say:In 900 feet, turn left onto Dover Rd & 3rd St" 1
+check "a new street name is made on the stereo and spoken" 'wait_said $n0'
+adb exec-out run-as $PKG cat files/copilot-say.wav > $OUT/voice/clean-live.wav
+note "live line: $(logs | grep "PRUEBA copiloto dijo:" | tail -1 | sed 's/.*dijo: //')"
+go ajustes:7 5; tap_text "Helmet radio"
+check "«Helmet radio» saves" 'pref copilot_sound | grep -q radio'
+# Preview voice → Turn / Reroute / Arrival
+go ajustes:7 5
+if tap_text "Preview voice"; then
+  dumpui; shot 15-preview-samples
+  check "Preview voice offers «Turn»" '[ -n "$(find_text "Turn")" ]'
+  check "Preview voice offers «Reroute»" '[ -n "$(find_text "Reroute")" ]'
+  check "Preview voice offers «Arrival»" '[ -n "$(find_text "Arrival")" ]'
+  n0=$(said); xy=$(find_text "Reroute"); [ -n "$xy" ] && adb shell input tap $xy
+  check "tapping «Reroute» plays the reroute sample" 'wait_said $n0 && logs | grep "PRUEBA copiloto dijo:" | tail -1 | grep -q "Missed it. New route plotted. In five hundred feet, turn left onto Dover Street."'
+  adb shell input keyevent 4
+else fail "Map & weather shows «Preview voice» (co-pilot)"; fi
+# phone turns (what the Companion relays from Google Maps / Waze)
+go crv-home 3
+pn() { go "crv-phone-nav:$1" 2; }
+n0=$(said)
+pn "0.5 mi|Turn right onto N Washington St"
+pn "0.3 mi|Turn right onto N Washington St"
+pn "900 ft|Turn right onto N Washington St"
+pn "200 ft|Turn right onto N Washington St"
+pn "Rerouting…|"
+pn "Take exit 41 toward Easton|in 1.2 mi"
+pn "Talbot Health Center|Arrive on the right · 300 ft"
+pn "||end"
+for k in $(seq 1 60); do [ $(( $(said) - n0 )) -ge 6 ] && break; sleep 2; done
+logs | grep "PRUEBA copiloto dijo:" | tail -6 | sed 's/.*dijo: //; s/ | ms=.*//' > $OUT/voice/phone-turns.txt
+cat $OUT/voice/phone-turns.txt | while read l; do note "phone turn → $l"; done
+check "phone: first turn starts with a personality line" 'grep -qx "Route locked. Moving out. In half a mile, turn right onto North Washington Street." $OUT/voice/phone-turns.txt'
+check "phone: 900 ft call" 'grep -qx "In nine hundred feet, turn right onto North Washington Street." $OUT/voice/phone-turns.txt'
+check "phone: call at the turn" 'grep -qx "Turn right onto North Washington Street." $OUT/voice/phone-turns.txt'
+check "phone: reroute line" 'grep -qx "Missed it. New route plotted." $OUT/voice/phone-turns.txt'
+check "phone: exit" 'grep -qx "In a mile, take exit forty one toward Easton. Stay sharp." $OUT/voice/phone-turns.txt'
+check "phone: arrival" 'grep -qx "Talbot Health Center, on your right. Objective reached. Good work." $OUT/voice/phone-turns.txt || grep -q "Talbot Health Center, on your right." $OUT/voice/phone-turns.txt'
+# smoothness numbers (software-rendered emulator: for comparison between builds only)
+adb shell dumpsys gfxinfo $PKG reset >/dev/null
+go ajustes:7 4; for k in 1 2 3; do adb shell input swipe 640 500 640 170 300; done; go crv-home 3
+go ajustes:4 4; go crv-home 3
+note "frames: $(adb shell dumpsys gfxinfo $PKG | grep -E "Total frames rendered|Janky frames" | tr -s ' ' | tr '\n' ' ')"
+
 adb logcat -d -b crash 2>/dev/null | grep -A 25 "FATAL EXCEPTION" | head -120 > $OUT/crashes.txt
 check "no crashes during the whole test" '[ ! -s $OUT/crashes.txt ]'
 logs > $OUT/stradaos-log.txt

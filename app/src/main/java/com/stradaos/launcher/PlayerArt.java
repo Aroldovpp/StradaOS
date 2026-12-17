@@ -138,7 +138,16 @@ public class PlayerArt extends View {
         invalidate();
     }
 
+    // al cambiar de canción la carátula nueva aparece suavemente sobre la anterior (no de golpe)
+    private Bitmap fadeFrom;
+    private long fadeT0;
+    private static final int FADE_MS = 320;
+
     public void setArt(Bitmap b) {
+        if (b != bitmap && android.os.Build.VERSION.SDK_INT >= 21 && isShown() && getWidth() > 0) {
+            fadeFrom = bitmap;
+            fadeT0 = android.os.SystemClock.uptimeMillis();
+        }
         bitmap = b;
         invalidate();
     }
@@ -209,6 +218,26 @@ public class PlayerArt extends View {
 
     @Override
     protected void onDraw(Canvas c) {
+        long el = android.os.SystemClock.uptimeMillis() - fadeT0;
+        if (fadeT0 != 0 && el < FADE_MS && android.os.Build.VERSION.SDK_INT >= 21) {
+            Bitmap now = bitmap;
+            bitmap = fadeFrom;
+            draw0(c);
+            bitmap = now;
+            float f = el / (float) FADE_MS;
+            f = f * f * (3 - 2 * f);
+            int sc = c.saveLayerAlpha(0, 0, getWidth(), getHeight(), (int) (255 * f));
+            draw0(c);
+            c.restoreToCount(sc);
+            postInvalidateOnAnimation();
+            return;
+        }
+        fadeT0 = 0;
+        fadeFrom = null;
+        draw0(c);
+    }
+
+    private void draw0(Canvas c) {
         float w = getWidth(), h = getHeight();
         if (disc) { drawDisc(c, w, h); return; }
         if (tile) { drawTile(c, w, h); return; }

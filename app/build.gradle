@@ -28,11 +28,14 @@ trialFile.parentFile.mkdirs()
 def trialSrc = "package com.stradaos.launcher;\n\n/** Generado por app/build.gradle: no se edita ni se sube al repositorio. */\nfinal class TrialKey {\n    private TrialKey() { }\n    static final String K = \"" + trialKey + "\";\n}\n"
 if (!trialFile.exists() || trialFile.text != trialSrc) trialFile.text = trialSrc
 
+def crvVoice = file('libs/sherpa-onnx.aar').exists()
+
 android {
     namespace 'com.stradaos.launcher'
     compileSdk play ? 36 : 35
 
     defaultConfig {
+        if (crvVoice) ndk { abiFilters 'arm64-v8a', 'x86_64' }
         applicationId 'com.stradaos.launcher'
         // Android 4.1+: el objetivo del proyecto es revivir pantallas de carro antiguas.
         minSdk play ? 23 : 16
@@ -90,6 +93,8 @@ android {
     sourceSets {
         main.java.srcDirs += play ? 'src/play/java' : 'src/github/java'
         main.java.srcDirs += trialDir   // TrialKey.java (2.51)
+        // CR-V: voz del copiloto (sin internet). Solo cuando crv-apk.yml dejó la librería sherpa-onnx en app/libs.
+        if (crvVoice) main.java.srcDirs += 'src/copilot/java'
         if (play) {
             release.manifest.srcFile 'src/play/AndroidManifest.xml'
             debug.manifest.srcFile 'src/play/AndroidManifest.xml'
@@ -153,6 +158,11 @@ def legacyJar = tasks.register('legacyRcJar', Jar) {
 tasks.named('preBuild') { dependsOn legacyJar }
 
 dependencies {
+    // CR-V: voz del copiloto (Kokoro por sherpa-onnx, Apache-2.0). La API es Kotlin: hace falta kotlin-stdlib.
+    if (crvVoice) {
+        implementation files('libs/sherpa-onnx.aar')
+        implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'
+    }
     // P4: cobro de Google para los temas de pago, SOLO en la versión de Play (la de GitHub sigue sin librerías).
     // Necesita -Pandroid.useAndroidX=true (lo pasan play.yml y regresion-play.yml).
     if (play) {

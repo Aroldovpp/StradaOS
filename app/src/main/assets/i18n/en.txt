@@ -2499,3 +2499,21 @@ De la memoria, una USB o la galería	From storage, a USB drive or the gallery
 La imagen no tiene fondo transparente: se verá su recuadro	The image has no transparent background: its box will show
 No hay PNG: se usa la flecha	No PNG: using the arrow
 Mi PNG: una imagen transparente vista desde arriba, con el frente hacia arriba. Va centrada en tu posición y gira con la dirección	My PNG: a transparent top-down image with the front pointing up. It's centered on your position and turns with your direction
+Sonido del copiloto	Co-pilot sound
+Radio del casco	Helmet radio
+Radio del casco: banda de radio y eco corto. Limpio: la misma voz, sin radio	Helmet radio: a radio band and a short echo. Clean: the same voice without the radio
+Leer las vueltas del celular	Read the phone's turns
+El copiloto dice las indicaciones de Google Maps o Waze del celular (llegan por StradaOS Companion). Silencia la voz de navegación en el celular para no oír dos voces	The co-pilot reads the turns from Google Maps or Waze on your phone (sent by StradaOS Companion). Mute the navigation voice on the phone so you don't hear two voices
+Lista, sin internet	Ready, offline
+Preparando… (la primera vez tarda un poco)	Preparing… (takes a moment the first time)
+Necesita Android 5 o más nuevo	Needs Android 5 or newer
+No disponible: se usa la voz del sistema	Not available: using the system voice
+Voz del copiloto	Co-pilot voice
+La voz del copiloto habla en inglés. En español se usa la voz del sistema	The co-pilot voice speaks English. In Spanish the system voice is used
+Tres ejemplos: una vuelta, un cambio de ruta y la llegada	Three samples: a turn, a reroute and an arrival
+Vuelta	Turn
+Cambio de ruta	Reroute
+Llegada	Arrival
+Copiloto: nuestra voz de soldado, grave y tranquila, sin internet. Las indicaciones siguen claras; la personalidad va al salir, al recalcular y al llegar	Co-pilot: our own soldier voice, deep and calm, offline. Turns stay clear; the personality comes at the start, on reroutes and on arrival
+Menos animaciones	Reduce motion
+Quita el rebote al tocar y los fundidos (para pantallas lentas)	Turns off the press bounce and the fades (for slow screens)

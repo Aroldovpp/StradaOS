@@ -213,7 +213,8 @@ public class Main extends Activity {
         Trial.refresh(this, false);              // 2.51: interruptor de la prueba de temas (prueba.json)
         if (Trial.theme(this) != null) h.postDelayed(trialTick, 15000);
         LiveMapView.headingUp = prefs.getBoolean("map_heading", false);
-        try { VehicleMarker.load(this); } catch (Throwable ignored) { }   // CR-V: marcador del vehículo
+        try { VehicleMarker.load(this); } catch (Throwable ignored) { }
+        try { if (CoPilot.wanted(this) && SDK >= 21) CoPilot.warm(this); } catch (Throwable ignored) { }   // CR-V: marcador del vehículo
         LiveMapView.carLow = prefs.getInt("map_car_pos", 0) == 1;
         lm = (LocationManager) getSystemService(LOCATION_SERVICE);
         if (getPackageName().endsWith(".debug") && getIntent() != null && "saltar".equals(getIntent().getStringExtra("prueba")))
@@ -618,7 +619,61 @@ public class Main extends Activity {
             return true;
         }
         if (e.getAction() == MotionEvent.ACTION_DOWN) idleReset();
+        try { pressFeedback(e); } catch (Throwable ignored) { }
         return super.dispatchTouchEvent(e);
+    }
+
+    // ── toque: lo que se toca se hunde un poco y vuelve con un rebote corto (todas las tarjetas y botones) ──
+    private View pressedV;
+    private float pressX, pressY;
+    private final int[] pressLoc = new int[2];
+
+    private void pressFeedback(MotionEvent e) {
+        if (SDK < 16 || prefs.getBoolean("reduce_motion", false)) return;
+        int a = e.getActionMasked();
+        if (a == MotionEvent.ACTION_DOWN) {
+            pressRelease();
+            View v = pressTarget(getWindow().getDecorView(), e.getRawX(), e.getRawY());
+            if (v == null) return;
+            pressedV = v; pressX = e.getRawX(); pressY = e.getRawY();
+            v.animate().cancel();
+            v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator()).start();
+            try { v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); } catch (Throwable ignored) { }
+        } else if (a == MotionEvent.ACTION_MOVE) {
+            if (pressedV != null && Math.hypot(e.getRawX() - pressX, e.getRawY() - pressY) > 18 * s) pressRelease();
+        } else if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) pressRelease();
+    }
+
+    private void pressRelease() {
+        View v = pressedV;
+        pressedV = null;
+        if (v == null) return;
+        v.animate().cancel();
+        v.animate().scaleX(1f).scaleY(1f).setDuration(220)
+            .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+    }
+
+    /** El botón o tarjeta tocable más profundo bajo el dedo; nada grande (mapa, paneles, listas) ni ya escalado. */
+    private View pressTarget(View v, float x, float y) {
+        if (v == null || v.getVisibility() != View.VISIBLE || v.getAlpha() < 0.05f) return null;
+        v.getLocationOnScreen(pressLoc);
+        if (x < pressLoc[0] || y < pressLoc[1] || x > pressLoc[0] + v.getWidth() * v.getScaleX()
+            || y > pressLoc[1] + v.getHeight() * v.getScaleY()) return null;
+        if (v instanceof LiveMapView || v instanceof android.widget.AbsListView || v instanceof android.widget.SeekBar
+            || v instanceof android.widget.EditText || v instanceof android.webkit.WebView) return null;
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0; i--) {
+                View hit = pressTarget(g.getChildAt(i), x, y);
+                if (hit != null) return hit;
+            }
+        }
+        if (!v.isClickable() || !v.isEnabled() || v.getScaleX() != 1f || v.getScaleY() != 1f) return null;
+        View top = getWindow().getDecorView();
+        if ((float) v.getWidth() * v.getHeight() > 0.22f * top.getWidth() * top.getHeight()) return null;
+        if (v == settingsView || v == board || v == root) return null;
+        return v;
     }
 
     private int idleColor() {
@@ -1416,6 +1471,21 @@ public class Main extends Activity {
                     reloadAll();
                 }
                 else if ("crv-voice-preview".equals(v)) Nav.preview(Main.this);
+                else if (v.startsWith("crv-copilot-sample:")) {
+                    String k = v.substring(19);
+                    CoPilot.say(Main.this, java.util.Arrays.asList("reroute".equals(k) ? CoPilot.SAMPLE_REROUTE
+                        : "arrival".equals(k) ? CoPilot.SAMPLE_ARRIVAL : CoPilot.SAMPLE_TURN), "copilot-" + k);
+                }
+                else if (v.startsWith("crv-copilot-say:")) {
+                    java.util.List<String[]> l = new java.util.ArrayList<String[]>();
+                    l.add(new String[]{CoPilot.speakable(v.substring(16)), "n"});
+                    CoPilot.say(Main.this, l, "copilot-say");
+                }
+                else if (v.startsWith("crv-phone-nav:")) {
+                    String[] f = (v.substring(14) + "||").split("\\|", -1);
+                    showPhoneNav("com.google.android.apps.maps", f[0], f[1], null, "end".equals(f[2]));
+                }
+                else if ("crv-copilot-warm".equals(v)) CoPilot.warm(Main.this);
                 else if (v.startsWith("crv-media:")) {
                     String m = v.substring(10);
                     int code = "next".equals(m) ? KeyEvent.KEYCODE_MEDIA_NEXT : "prev".equals(m) ? KeyEvent.KEYCODE_MEDIA_PREVIOUS : KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE;
@@ -12390,6 +12460,7 @@ public class Main extends Activity {
     private long phoneNavAt;
 
     private void showPhoneNav(String app, String title, String text, Bitmap icon, boolean end) {
+        try { CoPilot.onPhoneNav(this, title, text, end); } catch (Throwable e) { Guard.log("PRUEBA copiloto celular: " + e); }
         if (end || (title == null && text == null)) { phoneNavShown = null; phoneNavIcon = null; }
         else {
             phoneNavShown = new String[]{app, title, text};
@@ -13887,7 +13958,16 @@ public class Main extends Activity {
         settingsSub = null;
         Obd.removeListener(obdSettingsL);
         settingsScroll = null; settingsScrollCat = -1; settingsPendingY = -1;
-        if (settingsView != null) { root.removeView(settingsView); settingsView = null; }
+        if (settingsView != null) {
+            final View gone = settingsView;
+            settingsView = null;
+            if (SDK >= 16 && gone.isShown() && !prefs.getBoolean("reduce_motion", false)) {
+                gone.setClickable(false);
+                gone.animate().alpha(0f).setDuration(130).withEndAction(new Runnable() {
+                    public void run() { try { root.removeView(gone); } catch (Throwable ignored) { } }
+                }).start();
+            } else root.removeView(gone);
+        }
         if (board != null) board.setVisibility(View.VISIBLE);
     }
 
@@ -13910,11 +13990,18 @@ public class Main extends Activity {
                 : settingsPendingY >= 0 ? settingsPendingY : settingsScroll.getScrollY();
         settingsPendingY = keepY > 0 ? keepY : -1;
         settingsCat = cat;
+        boolean firstOpen = settingsView == null;
         if (settingsView != null) root.removeView(settingsView);
         settingsView = new FrameLayout(this);
         settingsView.setBackgroundColor(BG);
         settingsView.setClickable(true);
         root.addView(settingsView, new FrameLayout.LayoutParams(-1, -1));
+        if (firstOpen && SDK >= 16 && !prefs.getBoolean("reduce_motion", false)) {
+            settingsView.setAlpha(0f);
+            settingsView.setTranslationY(14 * s);
+            settingsView.animate().alpha(1f).translationY(0f).setDuration(170)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.5f)).start();
+        }
         // la pantalla de inicio no se dibuja detrás de los Ajustes: en algunas pantallas (Picanto, Android 4.2) se
         // colaba un borde de las tarjetas a través del fondo, y además ahorra trabajo mientras los Ajustes están abiertos
         if (board != null) board.setVisibility(View.INVISIBLE);
@@ -15208,7 +15295,7 @@ public class Main extends Activity {
         {
             boolean on = prefs.getBoolean("nav_voice", true);
             int sel = !on ? 2 : "copilot".equals(prefs.getString("nav_voice_style", "normal")) ? 1 : 0;
-            segmented(vsec, "Estilo de voz", "Copiloto: tono más grave y una palabra corta antes de cada aviso. Las indicaciones no cambian",
+            segmented(vsec, "Estilo de voz", "Copiloto: nuestra voz de soldado, grave y tranquila, sin internet. Las indicaciones siguen claras; la personalidad va al salir, al recalcular y al llegar",
                 new String[]{"Normal", "Copiloto", "Silencio"}, sel, new IntCb() { public void on(int i) {
                     prefs.edit().putBoolean("nav_voice", i != 2).putString("nav_voice_style", i == 1 ? "copilot" : "normal").apply();
                     Nav.applyVoice(Main.this);
@@ -15216,7 +15303,27 @@ public class Main extends Activity {
                 }});
             if (SDK >= 21) row(vsec, "Voz", "Las voces instaladas en esta pantalla. Más voces: instala «Speech Services by Google» desde Play Store",
                 prefs.getString("nav_voice_name", I18n.t("La de siempre")), new Runnable() { public void run() { pickNavVoice(); } });
-            row(vsec, "Probar voz", "Una indicación de ejemplo con la voz y el estilo elegidos", null, new Runnable() { public void run() { Nav.preview(Main.this); } });
+            boolean cp = on && sel == 1;
+            if (cp) {
+                if (CoPilot.state == 0 && SDK >= 21) CoPilot.warm(this);
+                segmented(vsec, "Sonido del copiloto", "Radio del casco: banda de radio y eco corto. Limpio: la misma voz, sin radio",
+                    new String[]{"Radio del casco", "Limpio"}, "clean".equals(prefs.getString("copilot_sound", "radio")) ? 1 : 0,
+                    new IntCb() { public void on(int i) { prefs.edit().putString("copilot_sound", i == 1 ? "clean" : "radio").apply(); showSettings(settingsCat); }});
+                toggle(vsec, "Leer las vueltas del celular", "El copiloto dice las indicaciones de Google Maps o Waze del celular (llegan por StradaOS Companion). Silencia la voz de navegación en el celular para no oír dos voces",
+                    prefs.getBoolean("copilot_phone", true), new IntCb() { public void on(int i) { prefs.edit().putBoolean("copilot_phone", i == 1).apply(); showSettings(settingsCat); }});
+                String st = CoPilot.state == 2 ? I18n.t("Lista, sin internet") : CoPilot.state == 1 ? I18n.t("Preparando… (la primera vez tarda un poco)")
+                    : SDK < 21 ? I18n.t("Necesita Android 5 o más nuevo") : I18n.t("No disponible: se usa la voz del sistema");
+                row(vsec, "Voz del copiloto", I18n.lang.startsWith("en") ? null : "La voz del copiloto habla en inglés. En español se usa la voz del sistema", st, null);
+            }
+            row(vsec, "Probar voz", cp ? "Tres ejemplos: una vuelta, un cambio de ruta y la llegada" : "Una indicación de ejemplo con la voz y el estilo elegidos", null, new Runnable() { public void run() {
+                if (!CoPilot.wanted(Main.this) || !CoPilot.usable(Main.this) || !I18n.lang.startsWith("en")) { Nav.preview(Main.this); return; }
+                new TB(Main.this, dlg()).setTitle("Probar voz")
+                    .setItems(new CharSequence[]{"Vuelta", "Cambio de ruta", "Llegada"}, new android.content.DialogInterface.OnClickListener() {
+                        public void onClick(android.content.DialogInterface d, int w) {
+                            CoPilot.say(Main.this, java.util.Arrays.asList(w == 1 ? CoPilot.SAMPLE_REROUTE : w == 2 ? CoPilot.SAMPLE_ARRIVAL : CoPilot.SAMPLE_TURN), null);
+                        }
+                    }).setNegativeButton("Cerrar", null).show();
+            }});
         }
         LinearLayout mo = section(body, "Mapa");
         // CR-V: mapa azul noche (como el boceto)
@@ -15392,6 +15499,8 @@ public class Main extends Activity {
         refreshDownloadStatus();
         row(off, "¿Dónde consigo el mapa?", "Mapas gratis de OpenStreetMap por país", null, new Runnable() { public void run() { mapHowTo(); } });
         m = section(body, "Avanzado");
+        toggle(m, "Menos animaciones", "Quita el rebote al tocar y los fundidos (para pantallas lentas)",
+            prefs.getBoolean("reduce_motion", false), new IntCb() { public void on(int i) { prefs.edit().putBoolean("reduce_motion", i == 1).apply(); showSettings(settingsCat); }});
         row(m, "Diagnóstico del mapa", "Fuentes probadas y errores", null, new Runnable() { public void run() {
             new TB(Main.this, dlg()).setTitle("Diagnóstico del mapa")
                 .setMessage(mapDiag()).setPositiveButton("OK", null).show();
@@ -16328,7 +16437,8 @@ public class Main extends Activity {
     private void reloadAll() {
         I18n.init(this, prefs);
         LiveMapView.headingUp = prefs.getBoolean("map_heading", false);
-        try { VehicleMarker.load(this); } catch (Throwable ignored) { }   // CR-V: marcador del vehículo
+        try { VehicleMarker.load(this); } catch (Throwable ignored) { }
+        try { if (CoPilot.wanted(this) && SDK >= 21) CoPilot.warm(this); } catch (Throwable ignored) { }   // CR-V: marcador del vehículo
         LiveMapView.carLow = prefs.getInt("map_car_pos", 0) == 1;
         applyThemeNow();
         applyAccent();

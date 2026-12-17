@@ -35,6 +35,28 @@ jobs:
       - name: Create the test signing key
         if: steps.key.outputs.cache-hit != 'true'
         run: keytool -genkeypair -keystore ~/crv-test.keystore -storepass android -keypass android -alias crvtest -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=StradaOS CR-V test build"
+      # CR-V co-pilot voice (offline): sherpa-onnx library + Kokoro model + our blended voice + pre-rendered lines
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Co-pilot voice downloads (cached)
+        id: cpdl
+        uses: actions/cache@v4
+        with:
+          path: ~/copilot-dl
+          key: copilot-dl-v1-sherpa-2.0.4
+      - name: Download the co-pilot voice parts
+        if: steps.cpdl.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/copilot-dl && cd ~/copilot-dl
+          curl -fsSL --retry 3 -o sherpa-onnx.aar https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.4/sherpa-onnx-2.0.4.aar
+          curl -fsSL --retry 3 -o voices-v1.0.bin https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin
+          curl -fsSL --retry 3 -o m.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-int8-multi-lang-v1_0.tar.bz2
+          tar xjf m.tar.bz2 && rm m.tar.bz2 && ls -la
+      - name: Build the co-pilot voice assets
+        run: |
+          pip install -q "sherpa-onnx==2.0.4" numpy 2>/dev/null || pip install -q sherpa-onnx numpy
+          mkdir -p app/libs && cp ~/copilot-dl/sherpa-onnx.aar app/libs/
+          python .github/scripts/copilot_assets.py
       - name: Build test APK
         run: |
           export CRV_TEST_KEYSTORE="$HOME/crv-test.keystore"
@@ -64,7 +86,7 @@ jobs:
   test:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -80,6 +102,13 @@ jobs:
           curl -fsSL --retry 3 -o prev.apk "https://github.com/${GITHUB_REPOSITORY}/releases/download/crv-prueba/StradaOS-CRV-prueba.apk" || rm -f prev.apk
           curl -fsSL --retry 3 -o sample-prev.json "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/crvtest-data/StradaOS-backup-crv-sample.json" || rm -f sample-prev.json
           ls -la *.apk *.png *.json 2>/dev/null || true
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.11' }
+      - name: Speech-to-text for the voice check
+        run: |
+          sudo apt-get install -y -qq ffmpeg >/dev/null
+          pip install -q faster-whisper soundfile numpy
+          python -c "from faster_whisper import WhisperModel; WhisperModel('base.en', device='cpu', compute_type='int8')"
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -94,7 +123,12 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin 1024x600
           emulator-boot-timeout: 900
+          disk-size: 6000M
+          ram-size: 4096M
           script: bash .github/scripts/crv-test.sh
+      - name: Listen to the co-pilot audio the app made
+        if: always()
+        run: python .github/scripts/crv-voice-check.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:

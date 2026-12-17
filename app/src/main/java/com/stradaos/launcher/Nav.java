@@ -2449,13 +2449,11 @@ public class Nav {
         if (st == null || st.instruction == null) return;
         String inst = I18n.t(st.instruction);
         String msg = prefix && distWord != null ? I18n.t("En " + distWord) + ", " + inst : inst;
-        // CR-V: estilo copiloto: una palabra corta antes del aviso, la instrucción igual de clara
-        if (prefix && "copilot".equals(voiceStyle(c))) msg = copilotTag(idx) + " " + msg;
-        speakRaw(c, msg);
+        speakRaw(c, msg);   // CR-V: copiloto: la indicación queda limpia; la personalidad va al salir, al recalcular y al llegar
     }
 
     @SuppressWarnings("deprecation")
-    private static void requestNavFocus(Context c, int approxMs) {
+    static void requestNavFocus(Context c, int approxMs) {
         if (c == null) return;
         try {
             if (duckAm == null) duckAm = (AudioManager) c.getApplicationContext().getSystemService(Context.AUDIO_SERVICE);
@@ -2483,11 +2481,6 @@ public class Nav {
         return c == null ? "normal" : c.getSharedPreferences("launcher", 0).getString("nav_voice_style", "normal");
     }
 
-    private static final String[] COPILOT_TAGS = {"Heads up.", "Stand by.", "Copy.", "Eyes forward.", "On my mark."};
-    private static String copilotTag(int idx) {
-        String t = COPILOT_TAGS[Math.abs(idx) % COPILOT_TAGS.length];
-        return I18n.t(t);
-    }
 
     /** Aplica la voz elegida y el tono del estilo. Se llama cuando el motor está listo y al cambiar de ajuste. */
     static void applyVoice(Context c) {
@@ -2530,6 +2523,7 @@ public class Nav {
     /** «Probar voz»: una frase de ejemplo con la voz y el estilo elegidos (aunque la voz esté en silencio). */
     static void preview(Context c) {
         final Context app = c.getApplicationContext();
+        if (CoPilot.wanted(c) && CoPilot.usable(c)) { CoPilot.say(app, java.util.Arrays.asList(CoPilot.SAMPLE_TURN), null); return; }
         boolean copilot = "copilot".equals(voiceStyle(c));
         final String line = copilot ? I18n.t("Copy that. In 400 feet, turn right onto Washington Street.")
                                     : I18n.t("In 400 feet, turn right onto Washington Street.");
@@ -2548,6 +2542,14 @@ public class Nav {
     public static void speakRaw(final Context c, final String text) {
         if (c == null || text == null || text.length() == 0) return;
         if (!c.getSharedPreferences("launcher", 0).getBoolean("nav_voice", true)) return;
+        // CR-V: copiloto con su propia voz (sin internet). En español sigue la voz del sistema.
+        if (CoPilot.wanted(c) && I18n.lang.startsWith("en") && CoPilot.usable(c)) { CoPilot.sayNav(c, text); return; }
+        speakSystem(c, text);
+    }
+
+    /** La voz del sistema (TTS instalado), sin pasar por el copiloto. */
+    static void speakSystem(final Context c, final String text) {
+        if (c == null || text == null || text.length() == 0) return;
         final Context app = c.getApplicationContext();
         if (tts != null && ttsReady && I18n.lang.equals(ttsLang)) { doSpeak(app, text); return; }
         speakPending = new Runnable() { public void run() { doSpeak(app, text); } };
