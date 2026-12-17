@@ -2113,9 +2113,9 @@ public class LiveMapView extends View {
             public int compare(Integer a, Integer b) { return Float.compare(bList.get(a)[0], bList.get(b)[0]); }
         });
         boolean light = Main.MAP_LIGHT;
-        int roofC = light ? 0xFFEDEAE4 : 0xFF2B3753, litC = light ? 0xFFD6D1C8 : 0xFF233049, shadeC = light ? 0xFFBFB9AF : 0xFF1A2337;
+        int roofC = light ? 0xFFF4F1EC : 0xFF3F4E70, litC = light ? 0xFFD8D1C6 : 0xFF2E3B5A, shadeC = light ? 0xFFA9A196 : 0xFF151C2D;
         bEdge.setStyle(Paint.Style.STROKE); bEdge.setStrokeWidth(Math.max(1f, s * 0.8f));
-        bEdge.setColor(light ? 0x2A000000 : 0x3322D3EE);
+        bEdge.setColor(light ? 0x33000000 : 0x5522D3EE);
         int drawn = 0, maxB = 700;
         float[] px = new float[256], py = new float[256], qx = new float[256], qy = new float[256];
         for (int oi = Math.max(0, order.length - maxB); oi < order.length; oi++) {
@@ -2166,7 +2166,7 @@ public class LiveMapView extends View {
             bPath.close();
             bRoof.setColor(roofC); bRoof.setAlpha(alpha);
             c.drawPath(bPath, bRoof);
-            bEdge.setAlpha(Math.min(alpha, light ? 42 : 51));
+            bEdge.setAlpha(Math.min(alpha, light ? 51 : 85));
             c.drawPath(bPath, bEdge);
             drawn++;
         }

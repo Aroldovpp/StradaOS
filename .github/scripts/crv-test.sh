@@ -331,6 +331,11 @@ if [ -f maryland.map ] && [ -f route.json ]; then
   go crv-home 3
   adb push route.json /data/local/tmp/route.json >/dev/null; adb shell chmod 644 /data/local/tmp/route.json
   adb shell run-as $PKG cp /data/local/tmp/route.json files/route.json
+  # only the simulated car drives: the Companion (relaying this same test device's GPS) is stopped, and the
+  # emulator's own GPS is put at the start of the route
+  adb shell am force-stop $COMP
+  START=$(python3 -c "import json;s=json.load(open('expected.json'))['steps'][0];print(s['lon'],s['lat'])")
+  adb emu geo fix $START >/dev/null; sleep 2
   go "crv-sim-route:/data/data/$PKG/files/route.json" 6
   for k in $(seq 1 40); do logs | grep -q "PRUEBA carriles: ruta con" && break; sleep 2; done
   note "$(logs | grep 'PRUEBA carriles: paquete' | tail -1 | sed 's/PRUEBA //')"
