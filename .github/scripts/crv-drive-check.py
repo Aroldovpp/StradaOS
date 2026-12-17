@@ -30,6 +30,10 @@ for role, name in (("split", "highway split / exit"), ("turn", "normal turn"), (
     res(ln != "none" and len(ln.split("|")) == e["lanes"] and got == e["valid"],
         f"drive {name} ({e['type']} {e['mod']}): lanes {ln} · lanes to use {got} (OSRM: {e['lanes']} lanes, use {e['valid']})")
     res(f"carriles mostrados: {ln} · paso {idx}" in log, f"drive {name}: those lanes lit up on screen while driving")
+# the step tracker must move forward only (no jumping back and forth between steps)
+seq = [int(x) for x in re.findall(r"· paso (\d+) ·", log)]
+back = sum(1 for a, b in zip(seq, seq[1:]) if b < a)
+res(back == 0, f"drive: the next-turn banner only moves forward ({len(seq)} changes, {back} jumps back)")
 R.close()
 # the short video: 1024×600, H.264, a bit faster than real time
 v = "crvtest/drive.mp4"

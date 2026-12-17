@@ -11526,6 +11526,8 @@ public class Main extends Activity {
     private final LocationListener gpsListener = new LocationListener() {
         public void onLocationChanged(Location l) {
             if (!validLoc(l)) return;   // 0,0 sin señal (#37): cuenta como «sin GPS»
+            // CR-V pruebas: mientras corre la simulación, solo cuentan sus posiciones (el emulador repite su última)
+            if (simDriving && (l.getExtras() == null || !l.getExtras().getBoolean("crv_sim", false))) return;
             if (!"phone".equals(l.getProvider())) lastOwnFix = SystemClock.elapsedRealtime();   // CR-V
             lastFix = SystemClock.elapsedRealtime();
             lastFixAny = lastFix;
@@ -12510,6 +12512,7 @@ public class Main extends Activity {
                 l.setLatitude(la1 + (la2 - la1) * f); l.setLongitude(lo1 + (lo2 - lo1) * f);
                 l.setBearing((float) ((Math.toDegrees(Math.atan2(dx, dy)) + 360) % 360));
                 l.setSpeed(mps); l.setAccuracy(4f); l.setTime(System.currentTimeMillis());
+                Bundle ex = new Bundle(); ex.putBoolean("crv_sim", true); l.setExtras(ex);
                 if (SDK >= 17) l.setElapsedRealtimeNanos(SystemClock.elapsedRealtimeNanos());
                 h.post(new Runnable() { public void run() { gpsListener.onLocationChanged(l); } });
                 try { Thread.sleep(250); } catch (InterruptedException e) { break; }
