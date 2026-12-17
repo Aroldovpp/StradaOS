@@ -224,7 +224,7 @@ if echo "$LINK" | grep -q "Wi-Fi"; then
   # share from Google Maps (send to stereo mode) → preview on the stereo. On one test device StradaOS has to be
   # in front (in the car it's the stereo's own screen)
   go crv-home 3
-  adb shell am start -n $COMP/$COMP.ShareActivity -a android.intent.action.SEND -t text/plain \
+  adb shell am start -n $COMP/$COMP.ShareActivity -a android.intent.action.SEND -t text/plain --es crv_share_mode stereo \
     --es android.intent.extra.TEXT "'Talbot Health Center
 219 S Washington St, Easton, MD 21601
 https://www.google.com/maps/place/x/@38.77,-76.08,17z/data=!3d38.7741!4d-76.0765'" >/dev/null

@@ -28,6 +28,9 @@ public class ShareActivity extends Activity {
         final Uri data = i != null ? i.getData() : null;
         if (text == null && data == null) { finish(); return; }
         final Relay r = Relay.get(this);
+        // emulator tests (debug builds only): «--es crv_share_mode stereo» picks where the share goes, like the menu does
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0 && i != null && i.hasExtra("crv_share_mode"))
+            r.prefs.edit().putString("share_mode", i.getStringExtra("crv_share_mode")).commit();
         final Handler ui = new Handler(Looper.getMainLooper());
         new Thread(new Runnable() { public void run() {
             final Place p = parse(text != null ? text : data.toString(), subject);
