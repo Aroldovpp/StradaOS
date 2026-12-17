@@ -1492,6 +1492,8 @@ public class Main extends Activity {
                     int got = 0; while (got < buf.length) { int k = in.read(buf, got, buf.length - got); if (k < 0) break; got += k; }
                     in.close();
                     Nav.Route r = Nav.simRoute(new String(buf, "UTF-8"));
+                    // StradaOS's own routes need «Navigation app: StradaOS» (otherwise the launcher stops them on purpose)
+                    prefs.edit().putString("nav_app", "internal").apply();
                     Nav.activate(Main.this, r);
                     rebuild();
                     Guard.log("PRUEBA simulación: ruta de " + r.steps.size() + " pasos, " + Math.round(r.totalDistM) + " m");
