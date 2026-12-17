@@ -47,6 +47,18 @@ SAY = ["Route locked. Moving out.", "Course set. Eyes forward.", "Systems green.
        "Copy that.", "Stay sharp."]
 NAV = ["In a quarter mile, turn right onto North Washington Street.", "In five hundred feet, turn left onto Dover Street.",
        "Talbot Health Center, on your right."]
+# every distance phrase the co-pilot can say (same words as CoPilot.distWords), so only the turn part is made live
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+def num(v):
+    if v < 20: return ONES[v]
+    if v < 100: return TENS[v // 10] + (" " + ONES[v % 10] if v % 10 else "")
+    if v < 1000: return ONES[v // 100] + " hundred" + (" " + num(v % 100) if v % 100 else "")
+    return num(v // 1000) + " thousand" + (" " + num(v % 1000) if v % 1000 else "")
+DIST = [f"{num(f)} feet" for f in [50, 100, 150] + list(range(200, 1001, 100))]
+DIST += ["a quarter mile", "half a mile", "three quarters of a mile", "a mile"]
+DIST += [f"{num(w)} and a half miles" for w in range(1, 10)] + [f"{num(w)} miles" for w in range(2, 31)]
+NAV += [f"In {d}," for d in DIST]
 def trim(a):
     nz = np.where(np.abs(a) >= 0.01)[0]
     if not len(nz): return a[:0]

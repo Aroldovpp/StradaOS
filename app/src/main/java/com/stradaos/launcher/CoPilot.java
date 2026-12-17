@@ -174,6 +174,7 @@ final class CoPilot {
             Guard.log("PRUEBA copiloto dijo: " + text + " | ms=" + synthMs + " seg=" + String.format(Locale.US, "%.2f", pcm.length / (float) fs)
                 + " sonido=" + (radio ? "radio" : "limpio"));
             if (record != null) writeWav(new File(app.getFilesDir(), record + ".wav"), pcm, fs);
+            logSaid(app, text + " | ms=" + synthMs);
             // an instruction that waited too long (slow first load) is stale: drop it instead of saying an old distance
             if (SystemClock.elapsedRealtime() - asked > 15000 && record == null) { Guard.log("PRUEBA copiloto: tarde, no se dice"); return; }
             OUT.execute(new Runnable() { public void run() { play(app, pcm, fs); } });
@@ -484,6 +485,17 @@ final class CoPilot {
     private static String str(String s) { return s == null ? "" : s.trim(); }
 
     // ── files ──
+
+    /** Everything the co-pilot said (newest last, kept short): for the tests and for «what did it say?». */
+    private static synchronized void logSaid(Context app, String line) {
+        try {
+            File f = new File(app.getFilesDir(), "copilot-said.txt");
+            if (f.length() > 64 * 1024) f.delete();
+            java.io.FileWriter w = new java.io.FileWriter(f, true);
+            w.write(line.replace('\n', ' ') + "\n");
+            w.close();
+        } catch (Throwable ignored) { }
+    }
 
     private static Map<String, String> readConfig(AssetManager am) {
         try {
