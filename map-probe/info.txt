@@ -1,0 +1,5 @@
+-rw-r--r-- 1 runner runner 163655336 Dec 17 03:22 md.map
+way tags: 329
+height/levels/lanes tags: ['height=%f', 'building:levels=%b', 'roof:levels=%b', 'height=%b', 'building:levels=%f', 'admin_level=6', 'roof:height=%b', 'building:min_level=%b', 'min_height=%b', 'roof:height=%f', 'min_height=%f', 'height=%h', 'roof:levels=%f', 'admin_level=4', 'min_height=%h', 'admin_level=2', 'building:min_level=%f']
+building tags: ['building=yes', 'building=house', 'building=residential', 'building=detached', 'building=terrace', 'building:levels=%b', 'building=garage', 'building=shed', 'building=apartments', 'building=commercial', 'building=retail', 'building=roof', 'building=semidetached_house', 'building=school', 'building:part=yes', 'building=farm_auxiliary', 'building=church', 'building=industrial', 'building:levels=%f', 'building:material=brick']
+osrm steps 9 intersections with lanes 2

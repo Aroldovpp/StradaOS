@@ -1,0 +1,74 @@
+{
+ "name": "easton",
+ "distance": 4462.8,
+ "steps": [
+  {
+   "i": 0,
+   "type": "depart",
+   "mod": "right",
+   "name": "Saint Michaels Road",
+   "lat": 38.780706,
+   "lon": -76.099788,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 1,
+   "type": "turn",
+   "mod": "right",
+   "name": "Easton Parkway",
+   "lat": 38.778045,
+   "lon": -76.086107,
+   "lanes": 0,
+   "valid": [],
+   "role": "missing"
+  },
+  {
+   "i": 2,
+   "type": "turn",
+   "mod": "left",
+   "name": "Peachblossom Road",
+   "lat": 38.760549,
+   "lon": -76.078276,
+   "lanes": 3,
+   "valid": [
+    0
+   ],
+   "role": "turn"
+  },
+  {
+   "i": 3,
+   "type": "new name",
+   "mod": "straight",
+   "name": "Idlewild Avenue",
+   "lat": 38.764766,
+   "lon": -76.074029,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 4,
+   "type": "turn",
+   "mod": "left",
+   "name": "",
+   "lat": 38.764721,
+   "lon": -76.069794,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 5,
+   "type": "arrive",
+   "mod": "left",
+   "name": "",
+   "lat": 38.76499,
+   "lon": -76.069774,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  }
+ ]
+}

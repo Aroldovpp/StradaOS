@@ -1,0 +1,155 @@
+{
+ "name": "us50",
+ "distance": 9514.3,
+ "steps": [
+  {
+   "i": 0,
+   "type": "depart",
+   "mod": "right",
+   "name": "",
+   "lat": 39.228796,
+   "lon": -76.660004,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 1,
+   "type": "new name",
+   "mod": "straight",
+   "name": "Fairview Avenue",
+   "lat": 39.227039,
+   "lon": -76.660534,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 2,
+   "type": "on ramp",
+   "mod": "right",
+   "name": "",
+   "lat": 39.225751,
+   "lon": -76.6606,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 3,
+   "type": "merge",
+   "mod": "slight left",
+   "name": "Baltimore Beltway",
+   "lat": 39.227497,
+   "lon": -76.663453,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 4,
+   "type": "off ramp",
+   "mod": "slight right",
+   "name": "",
+   "lat": 39.247789,
+   "lon": -76.676596,
+   "lanes": 5,
+   "valid": [
+    4
+   ],
+   "role": "split"
+  },
+  {
+   "i": 5,
+   "type": "merge",
+   "mod": "slight left",
+   "name": "",
+   "lat": 39.256337,
+   "lon": -76.675807,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 6,
+   "type": "off ramp",
+   "mod": "slight right",
+   "name": "",
+   "lat": 39.270118,
+   "lon": -76.638465,
+   "lanes": 5,
+   "valid": [
+    4
+   ],
+   "role": ""
+  },
+  {
+   "i": 7,
+   "type": "turn",
+   "mod": "slight right",
+   "name": "",
+   "lat": 39.271112,
+   "lon": -76.631232,
+   "lanes": 1,
+   "valid": [
+    0
+   ],
+   "role": ""
+  },
+  {
+   "i": 8,
+   "type": "turn",
+   "mod": "right",
+   "name": "Annapolis Road",
+   "lat": 39.271104,
+   "lon": -76.630643,
+   "lanes": 0,
+   "valid": [],
+   "role": "missing"
+  },
+  {
+   "i": 9,
+   "type": "turn",
+   "mod": "left",
+   "name": "",
+   "lat": 39.269761,
+   "lon": -76.630966,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 10,
+   "type": "turn",
+   "mod": "right",
+   "name": "",
+   "lat": 39.269795,
+   "lon": -76.630683,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 11,
+   "type": "turn",
+   "mod": "left",
+   "name": "",
+   "lat": 39.269845,
+   "lon": -76.629446,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 12,
+   "type": "arrive",
+   "mod": "straight",
+   "name": "",
+   "lat": 39.269953,
+   "lon": -76.629564,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  }
+ ]
+}

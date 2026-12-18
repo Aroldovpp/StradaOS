@@ -1,0 +1,174 @@
+Compiled from "Tts.kt"
+public final class com.k2fsa.sherpa.onnx.OfflineTts {
+  public static final com.k2fsa.sherpa.onnx.OfflineTts$Companion Companion;
+  private com.k2fsa.sherpa.onnx.OfflineTtsConfig config;
+  private long ptr;
+  public com.k2fsa.sherpa.onnx.OfflineTts(android.content.res.AssetManager, com.k2fsa.sherpa.onnx.OfflineTtsConfig);
+  public com.k2fsa.sherpa.onnx.OfflineTts(android.content.res.AssetManager, com.k2fsa.sherpa.onnx.OfflineTtsConfig, int, kotlin.jvm.internal.DefaultConstructorMarker);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsConfig getConfig();
+  public final void setConfig(com.k2fsa.sherpa.onnx.OfflineTtsConfig);
+  public final int sampleRate();
+  public final int numSpeakers();
+  public final java.lang.String lang();
+  public final com.k2fsa.sherpa.onnx.GeneratedAudio generate(java.lang.String, int, float);
+  public static com.k2fsa.sherpa.onnx.GeneratedAudio generate$default(com.k2fsa.sherpa.onnx.OfflineTts, java.lang.String, int, float, int, java.lang.Object);
+  public final com.k2fsa.sherpa.onnx.GeneratedAudio generateWithCallback(java.lang.String, int, float, kotlin.jvm.functions.Function1<? super float[], java.lang.Integer>);
+  public static com.k2fsa.sherpa.onnx.GeneratedAudio generateWithCallback$default(com.k2fsa.sherpa.onnx.OfflineTts, java.lang.String, int, float, kotlin.jvm.functions.Function1, int, java.lang.Object);
+  public final com.k2fsa.sherpa.onnx.GeneratedAudio generateWithConfig(java.lang.String, com.k2fsa.sherpa.onnx.GenerationConfig);
+  public final com.k2fsa.sherpa.onnx.GeneratedAudio generateWithConfigAndCallback(java.lang.String, com.k2fsa.sherpa.onnx.GenerationConfig, kotlin.jvm.functions.Function1<? super float[], java.lang.Integer>);
+  public final void allocate(android.content.res.AssetManager);
+  public static void allocate$default(com.k2fsa.sherpa.onnx.OfflineTts, android.content.res.AssetManager, int, java.lang.Object);
+  public final void free();
+  protected final void finalize();
+  public final void release();
+  private final native long newFromAsset(android.content.res.AssetManager, com.k2fsa.sherpa.onnx.OfflineTtsConfig);
+  private final native long newFromFile(com.k2fsa.sherpa.onnx.OfflineTtsConfig);
+  private final native void delete(long);
+  private final native int getSampleRate(long);
+  private final native int getNumSpeakers(long);
+  private final native java.lang.String getLang(long);
+  private final native com.k2fsa.sherpa.onnx.GeneratedAudio generateImpl(long, java.lang.String, int, float);
+  static com.k2fsa.sherpa.onnx.GeneratedAudio generateImpl$default(com.k2fsa.sherpa.onnx.OfflineTts, long, java.lang.String, int, float, int, java.lang.Object);
+  private final native com.k2fsa.sherpa.onnx.GeneratedAudio generateWithCallbackImpl(long, java.lang.String, int, float, kotlin.jvm.functions.Function1<? super float[], java.lang.Integer>);
+  static com.k2fsa.sherpa.onnx.GeneratedAudio generateWithCallbackImpl$default(com.k2fsa.sherpa.onnx.OfflineTts, long, java.lang.String, int, float, kotlin.jvm.functions.Function1, int, java.lang.Object);
+  private final native com.k2fsa.sherpa.onnx.GeneratedAudio generateWithConfigImpl(long, java.lang.String, com.k2fsa.sherpa.onnx.GenerationConfig, kotlin.jvm.functions.Function1<? super float[], java.lang.Integer>);
+  static {};
+}
+Compiled from "Tts.kt"
+public final class com.k2fsa.sherpa.onnx.OfflineTtsConfig {
+  private com.k2fsa.sherpa.onnx.OfflineTtsModelConfig model;
+  private java.lang.String ruleFsts;
+  private java.lang.String ruleFars;
+  private int maxNumSentences;
+  private float silenceScale;
+  public com.k2fsa.sherpa.onnx.OfflineTtsConfig(com.k2fsa.sherpa.onnx.OfflineTtsModelConfig, java.lang.String, java.lang.String, int, float);
+  public com.k2fsa.sherpa.onnx.OfflineTtsConfig(com.k2fsa.sherpa.onnx.OfflineTtsModelConfig, java.lang.String, java.lang.String, int, float, int, kotlin.jvm.internal.DefaultConstructorMarker);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsModelConfig getModel();
+  public final void setModel(com.k2fsa.sherpa.onnx.OfflineTtsModelConfig);
+  public final java.lang.String getRuleFsts();
+  public final void setRuleFsts(java.lang.String);
+  public final java.lang.String getRuleFars();
+  public final void setRuleFars(java.lang.String);
+  public final int getMaxNumSentences();
+  public final void setMaxNumSentences(int);
+  public final float getSilenceScale();
+  public final void setSilenceScale(float);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsModelConfig component1();
+  public final java.lang.String component2();
+  public final java.lang.String component3();
+  public final int component4();
+  public final float component5();
+  public final com.k2fsa.sherpa.onnx.OfflineTtsConfig copy(com.k2fsa.sherpa.onnx.OfflineTtsModelConfig, java.lang.String, java.lang.String, int, float);
+  public static com.k2fsa.sherpa.onnx.OfflineTtsConfig copy$default(com.k2fsa.sherpa.onnx.OfflineTtsConfig, com.k2fsa.sherpa.onnx.OfflineTtsModelConfig, java.lang.String, java.lang.String, int, float, int, java.lang.Object);
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+  public com.k2fsa.sherpa.onnx.OfflineTtsConfig();
+}
+Compiled from "Tts.kt"
+public final class com.k2fsa.sherpa.onnx.OfflineTtsModelConfig {
+  private com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig vits;
+  private com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig matcha;
+  private com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig kokoro;
+  private com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig zipvoice;
+  private com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig kitten;
+  private com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig pocket;
+  private com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig supertonic;
+  private int numThreads;
+  private boolean debug;
+  private java.lang.String provider;
+  public com.k2fsa.sherpa.onnx.OfflineTtsModelConfig(com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig, int, boolean, java.lang.String);
+  public com.k2fsa.sherpa.onnx.OfflineTtsModelConfig(com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig, int, boolean, java.lang.String, int, kotlin.jvm.internal.DefaultConstructorMarker);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig getVits();
+  public final void setVits(com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig getMatcha();
+  public final void setMatcha(com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig getKokoro();
+  public final void setKokoro(com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig getZipvoice();
+  public final void setZipvoice(com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig getKitten();
+  public final void setKitten(com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig getPocket();
+  public final void setPocket(com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig getSupertonic();
+  public final void setSupertonic(com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig);
+  public final int getNumThreads();
+  public final void setNumThreads(int);
+  public final boolean getDebug();
+  public final void setDebug(boolean);
+  public final java.lang.String getProvider();
+  public final void setProvider(java.lang.String);
+  public final com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig component1();
+  public final com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig component2();
+  public final com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig component3();
+  public final com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig component4();
+  public final com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig component5();
+  public final com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig component6();
+  public final com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig component7();
+  public final int component8();
+  public final boolean component9();
+  public final java.lang.String component10();
+  public final com.k2fsa.sherpa.onnx.OfflineTtsModelConfig copy(com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig, int, boolean, java.lang.String);
+  public static com.k2fsa.sherpa.onnx.OfflineTtsModelConfig copy$default(com.k2fsa.sherpa.onnx.OfflineTtsModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsMatchaModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsZipVoiceModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsPocketModelConfig, com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig, int, boolean, java.lang.String, int, java.lang.Object);
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+  public com.k2fsa.sherpa.onnx.OfflineTtsModelConfig();
+}
+Compiled from "Tts.kt"
+public final class com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig {
+  private java.lang.String model;
+  private java.lang.String voices;
+  private java.lang.String tokens;
+  private java.lang.String dataDir;
+  private java.lang.String lexicon;
+  private java.lang.String lang;
+  private java.lang.String dictDir;
+  private float lengthScale;
+  public com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, float);
+  public com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, float, int, kotlin.jvm.internal.DefaultConstructorMarker);
+  public final java.lang.String getModel();
+  public final void setModel(java.lang.String);
+  public final java.lang.String getVoices();
+  public final void setVoices(java.lang.String);
+  public final java.lang.String getTokens();
+  public final void setTokens(java.lang.String);
+  public final java.lang.String getDataDir();
+  public final void setDataDir(java.lang.String);
+  public final java.lang.String getLexicon();
+  public final void setLexicon(java.lang.String);
+  public final java.lang.String getLang();
+  public final void setLang(java.lang.String);
+  public final java.lang.String getDictDir();
+  public final void setDictDir(java.lang.String);
+  public final float getLengthScale();
+  public final void setLengthScale(float);
+  public final java.lang.String component1();
+  public final java.lang.String component2();
+  public final java.lang.String component3();
+  public final java.lang.String component4();
+  public final java.lang.String component5();
+  public final java.lang.String component6();
+  public final java.lang.String component7();
+  public final float component8();
+  public final com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig copy(java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, float);
+  public static com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig copy$default(com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, java.lang.String, float, int, java.lang.Object);
+  public java.lang.String toString();
+  public int hashCode();
+  public boolean equals(java.lang.Object);
+  public com.k2fsa.sherpa.onnx.OfflineTtsKokoroModelConfig();
+}
+Compiled from "Tts.kt"
+public final class com.k2fsa.sherpa.onnx.GeneratedAudio {
+  private final float[] samples;
+  private final int sampleRate;
+  public com.k2fsa.sherpa.onnx.GeneratedAudio(float[], int);
+  public final float[] getSamples();
+  public final int getSampleRate();
+  public final boolean save(java.lang.String);
+  private final native boolean saveImpl(java.lang.String, float[], int);
+}
+   #11 = Utf8               kotlin/jvm/internal/Intrinsics
+   #12 = Class              #11           // kotlin/jvm/internal/Intrinsics
+   #16 = Methodref          #12.#15       // kotlin/jvm/internal/Intrinsics.checkNotNullParameter:(Ljava/lang/Object;Ljava/lang/String;)V

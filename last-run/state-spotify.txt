@@ -1,0 +1,1 @@
+PRUEBA crv-estado: titulo=Sky Walker artista=Miguel origen=ms app=com.spotify.music caratula=300x300#ffe53935 sonando=true voz=copilot/true marcador=png/true/1.35 bordes=true azul=true spotify=true/phone cuadrada=true companion=null nombre=Aroldo test

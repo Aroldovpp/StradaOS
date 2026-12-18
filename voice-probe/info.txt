@@ -1,0 +1,56 @@
+TAG=v2.0.4 AAR=sherpa-onnx-2.0.4.aar
+-rw-r--r-- 1 runner runner 58117176 Dec 17 00:11 sherpa.aar
+-rw-r--r-- 1 runner runner 15359592 Feb  1  1980 ./jni/armeabi-v7a/libonnxruntime.so
+-rw-r--r-- 1 runner runner 4966292 Feb  1  1980 ./jni/armeabi-v7a/libsherpa-onnx-jni.so
+-rw-r--r-- 1 runner runner 4654772 Feb  1  1980 ./jni/armeabi-v7a/libsherpa-onnx-c-api.so
+-rw-r--r-- 1 runner runner 987932 Feb  1  1980 ./jni/armeabi-v7a/libsherpa-onnx-cxx-api.so
+-rw-r--r-- 1 runner runner 25581120 Feb  1  1980 ./jni/x86_64/libonnxruntime.so
+-rw-r--r-- 1 runner runner 7548728 Feb  1  1980 ./jni/x86_64/libsherpa-onnx-jni.so
+-rw-r--r-- 1 runner runner 7160104 Feb  1  1980 ./jni/x86_64/libsherpa-onnx-c-api.so
+-rw-r--r-- 1 runner runner 1493464 Feb  1  1980 ./jni/x86_64/libsherpa-onnx-cxx-api.so
+-rw-r--r-- 1 runner runner 22249560 Feb  1  1980 ./jni/arm64-v8a/libonnxruntime.so
+-rw-r--r-- 1 runner runner 6957408 Feb  1  1980 ./jni/arm64-v8a/libsherpa-onnx-jni.so
+-rw-r--r-- 1 runner runner 6535656 Feb  1  1980 ./jni/arm64-v8a/libsherpa-onnx-c-api.so
+-rw-r--r-- 1 runner runner 1490296 Feb  1  1980 ./jni/arm64-v8a/libsherpa-onnx-cxx-api.so
+-rw-r--r-- 1 runner runner 26491148 Feb  1  1980 ./jni/x86/libonnxruntime.so
+-rw-r--r-- 1 runner runner 7749796 Feb  1  1980 ./jni/x86/libsherpa-onnx-jni.so
+-rw-r--r-- 1 runner runner 7322284 Feb  1  1980 ./jni/x86/libsherpa-onnx-c-api.so
+-rw-r--r-- 1 runner runner 1439812 Feb  1  1980 ./jni/x86/libsherpa-onnx-cxx-api.so
+-rw-r--r-- 1 runner runner 0 Feb  1  1980 ./R.txt
+-rw-r--r-- 1 runner runner 156 Feb  1  1980 ./META-INF/com/android/build/gradle/aar-metadata.properties
+-rw-r--r-- 1 runner runner 263418 Feb  1  1980 ./classes.jar
+-rw-r--r-- 1 runner runner 203 Feb  1  1980 ./AndroidManifest.xml
+-rw-r--r-- 1 runner runner 0 Feb  1  1980 ./proguard.txt
+minSdkVersion="21"
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.k2fsa.sherpa.onnx" >
+
+    <uses-sdk android:minSdkVersion="21" />
+
+</manifest>cls/com/k2fsa/sherpa/onnx/OfflineTtsModelConfig.class
+cls/com/k2fsa/sherpa/onnx/TtsKt$getOfflineTtsConfig$lexiconPath$1.class
+cls/com/k2fsa/sherpa/onnx/OfflineTts.class
+cls/com/k2fsa/sherpa/onnx/OfflineTts$Companion.class
+cls/com/k2fsa/sherpa/onnx/OfflineTtsKittenModelConfig.class
+cls/com/k2fsa/sherpa/onnx/OfflineTtsPocketModelConfig.class
+cls/com/k2fsa/sherpa/onnx/OfflineTtsKokoroModelConfig.class
+cls/com/k2fsa/sherpa/onnx/OfflineTtsSupertonicModelConfig.class
+cls/com/k2fsa/sherpa/onnx/OfflineTtsConfig.class
+cls/com/k2fsa/sherpa/onnx/OfflineTtsVitsModelConfig.class
+cls/com/k2fsa/sherpa/onnx/OfflineTtsMatchaModelConfig.class
+cls/com/k2fsa/sherpa/onnx/OfflineTtsZipVoiceModelConfig.class
+cls/com/k2fsa/sherpa/onnx/TtsKt.class
+4.0K	kokoro-int8-multi-lang-v1_0/README.md
+4.0K	kokoro-int8-multi-lang-v1_0/tokens.txt
+12K	kokoro-int8-multi-lang-v1_0/LICENSE
+60K	kokoro-int8-multi-lang-v1_0/date-zh.fst
+64K	kokoro-int8-multi-lang-v1_0/number-zh.fst
+88K	kokoro-int8-multi-lang-v1_0/phone-zh.fst
+2.3M	kokoro-int8-multi-lang-v1_0/lexicon-zh.txt
+5.7M	kokoro-int8-multi-lang-v1_0/lexicon-us-en.txt
+6.1M	kokoro-int8-multi-lang-v1_0/lexicon-gb-en.txt
+14M	kokoro-int8-multi-lang-v1_0/dict
+19M	kokoro-int8-multi-lang-v1_0/espeak-ng-data
+27M	kokoro-int8-multi-lang-v1_0/voices.bin
+109M	kokoro-int8-multi-lang-v1_0/model.int8.onnx

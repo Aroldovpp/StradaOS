@@ -1,0 +1,6 @@
+Route locked. Moving out. In half a mile, turn right onto North Washington Street. | ms=5503
+In nine hundred feet, turn right onto North Washington Street. | ms=10
+Turn right onto North Washington Street. | ms=4
+Detour. Adjusting course. | ms=5
+In a mile, take exit forty one toward Easton. Stay sharp. | ms=5891
+Talbot Health Center, on your right. Objective reached. Good work. | ms=8

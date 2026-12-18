@@ -1,0 +1,111 @@
+{
+ "name": "baltimore",
+ "distance": 3734.5,
+ "steps": [
+  {
+   "i": 0,
+   "type": "depart",
+   "mod": "straight",
+   "name": "",
+   "lat": 39.28487,
+   "lon": -76.612857,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 1,
+   "type": "turn",
+   "mod": "right",
+   "name": "Light Street",
+   "lat": 39.285019,
+   "lon": -76.613125,
+   "lanes": 0,
+   "valid": [],
+   "role": "missing"
+  },
+  {
+   "i": 2,
+   "type": "new name",
+   "mod": "straight",
+   "name": "South Calvert Street",
+   "lat": 39.286588,
+   "lon": -76.612146,
+   "lanes": 4,
+   "valid": [
+    0
+   ],
+   "role": ""
+  },
+  {
+   "i": 3,
+   "type": "turn",
+   "mod": "left",
+   "name": "East Lombard Street",
+   "lat": 39.287791,
+   "lon": -76.612159,
+   "lanes": 4,
+   "valid": [
+    0
+   ],
+   "role": "turn"
+  },
+  {
+   "i": 4,
+   "type": "turn",
+   "mod": "left",
+   "name": "South Greene Street",
+   "lat": 39.287412,
+   "lon": -76.62359,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 5,
+   "type": "new name",
+   "mod": "straight",
+   "name": "Russell Street",
+   "lat": 39.285017,
+   "lon": -76.623476,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 6,
+   "type": "turn",
+   "mod": "straight",
+   "name": "Baltimore-Washington Parkway",
+   "lat": 39.272015,
+   "lon": -76.630572,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  },
+  {
+   "i": 7,
+   "type": "off ramp",
+   "mod": "slight right",
+   "name": "",
+   "lat": 39.271723,
+   "lon": -76.630904,
+   "lanes": 2,
+   "valid": [
+    1
+   ],
+   "role": "split"
+  },
+  {
+   "i": 8,
+   "type": "arrive",
+   "mod": "",
+   "name": "",
+   "lat": 39.26999,
+   "lon": -76.635002,
+   "lanes": 0,
+   "valid": [],
+   "role": ""
+  }
+ ]
+}

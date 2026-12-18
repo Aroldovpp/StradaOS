@@ -1,0 +1,167 @@
+NOTE  previous build installed first: yes
+PASS  upgrade keeps setting user_name
+PASS  upgrade keeps setting prefer_spotify
+PASS  upgrade keeps setting spotify_from
+PASS  upgrade keeps setting nav_voice_style
+PASS  upgrade keeps setting dock_2
+PASS  upgrade keeps setting dock_3
+PASS  upgrade keeps the car photo
+PASS  Map & weather shows «Navigation voice»
+PASS  Map & weather shows «Voice style»
+PASS  Map & weather shows «Normal»
+PASS  Map & weather shows «Co-pilot»
+PASS  Map & weather shows «Muted»
+PASS  Map & weather shows «Preview voice»
+PASS  tapping Co-pilot saves it
+PASS  Preview voice runs without a crash
+NOTE  TTS engines on the emulator: 
+PASS  Muted turns the voice off
+PASS  Map & weather shows «Colored borders»
+PASS  Colored borders can be turned off
+PASS  Colored borders can be turned back on
+PASS  Map & weather shows «Vehicle marker»
+PASS  Map & weather shows «Default arrow»
+PASS  Map & weather shows «My PNG»
+PASS  Map & weather shows «Choose PNG…»
+PASS  PNG import opens the preview
+PASS  transparent PNG detected
+PASS  PNG imported and active
+PASS  marker size saved (L)
+PASS  marker survives an app restart
+PASS  broken PNG falls back to the arrow (no crash)
+PASS  marker back after the file is repaired
+PASS  «Reset to arrow» goes back to the default arrow
+PASS  normal «Save a backup» runs without a crash
+PASS  sample backup written (/storage/emulated/0/Android/data/com.stradaos.launcher.debug/files/StradaOS-backup-crv-sample.json)
+PASS  sample backup contains the marker PNG
+PASS  sample backup contains the car photo
+PASS  restore into a clean install reports no error
+PASS  restore brings back voz
+PASS  restore brings back marcador
+PASS  restore brings back bordes
+PASS  restore brings back spotify
+PASS  restore brings back nombre
+PASS  restore brings back the car photo
+PASS  the test backup saved by the previous release restores
+PASS  card shows the Spotify title
+PASS  card shows the right cover (red)
+PASS  square cover is on
+PASS  card ⏭ skips the same session
+PASS  card ⏯ pauses
+PASS  card ⏯ resumes
+PASS  late cover: new song gets its own cover (blue), not the previous one
+PASS  skipping from the phone side: card follows (yellow)
+PASS  Companion test setup: share to the stereo
+NOTE  Companion link on the emulator: companion=Wi-Fi (Bluetooth can't be tested here; Wi-Fi uses the emulator's own network)
+PASS  Companion connects to StradaOS by itself (Wi-Fi)
+PASS  interruption: card keeps the song (not «X-Car» or empty)
+PASS  after the interruption: right song and cover
+PASS  StradaOS receives the shared place with its coordinates
+PASS  Google Maps share opens the preview on StradaOS (name + full address)
+PASS  co-pilot voice loads from the APK, offline
+NOTE  co-pilot voice load on the emulator (first time includes unpacking): PRUEBA copiloto listo: ms=2508 hilos=2
+PASS  Map & weather shows «Co-pilot sound»
+PASS  Map & weather shows «Helmet radio»
+PASS  Map & weather shows «Clean»
+PASS  Map & weather shows «Read the phone's turns»
+PASS  Map & weather shows «Co-pilot voice»
+PASS  Map & weather shows «Ready, offline»
+PASS  Map & weather shows «Preview voice»
+PASS  sample «turn» is spoken
+PASS  sample «turn» audio saved
+PASS  sample «reroute» is spoken
+PASS  sample «reroute» audio saved
+PASS  sample «arrival» is spoken
+PASS  sample «arrival» audio saved
+NOTE  copiloto dijo: Route locked. Moving out. In a quarter mile, turn right onto North Washington Street. | ms=28 seg=5.43 sonido=radio
+NOTE  copiloto dijo: Missed it. New route plotted. In five hundred feet, turn left onto Dover Street. | ms=13 seg=5.38 sonido=radio
+NOTE  copiloto dijo: Talbot Health Center, on your right. Objective reached. Good work. | ms=12 seg=4.31 sonido=radio
+PASS  «Clean» saves
+PASS  a new street name is made on the stereo and spoken
+NOTE  live line: In nine hundred feet, turn left onto Dover Road and third Street | ms=4978
+PASS  «Helmet radio» saves
+PASS  Preview voice offers «Turn»
+PASS  Preview voice offers «Reroute»
+PASS  Preview voice offers «Arrival»
+PASS  tapping «Reroute» plays the reroute sample
+NOTE  co-pilot said-file: 11 lines, 5 before the phone turns
+NOTE  time to make each phone call on the emulator: 5503 ms 10 ms 4 ms 5 ms 5891 ms 8 ms
+NOTE  phone turn → Route locked. Moving out. In half a mile, turn right onto North Washington Street.
+NOTE  phone turn → In nine hundred feet, turn right onto North Washington Street.
+NOTE  phone turn → Turn right onto North Washington Street.
+NOTE  phone turn → Detour. Adjusting course.
+NOTE  phone turn → In a mile, take exit forty one toward Easton. Stay sharp.
+NOTE  phone turn → Talbot Health Center, on your right. Objective reached. Good work.
+PASS  phone: first turn starts with a personality line
+PASS  phone: 900 ft call
+PASS  phone: no call at 0.3 mi (no chatter)
+PASS  phone: call at the turn
+PASS  phone: reroute line (one of the three)
+PASS  phone: exit
+PASS  phone: arrival
+NOTE  frames: Total frames rendered: 329 Janky frames: 7 (2.13%) 
+PASS  Map & weather shows «3D buildings»
+PASS  Map & weather shows «Lane guidance»
+PASS  3D view is on
+NOTE  easton: carriles: ruta con 3 maniobras, 1 con carriles
+NOTE  easton drive: 4463 m at 29.8 m/s
+NOTE  easton frames: Total frames rendered: 6546 Janky frames: 5277 (80.61%) 90th percentile: 32ms 
+PASS  easton: the simulated drive reached the end of the route
+PASS  easton: map drew 3D buildings
+NOTE  easton buildings per frame: edificios=0 edificios=7 edificios=32 edificios=11 edificios=28 edificios=17 edificios=12 edificios=38 edificios=5 edificios=4 edificios=4 edificios=4 edificios=4 edificios=4 edificios=4 edificios=4 edificios=4 
+NOTE  us50: carriles: ruta con 7 maniobras, 2 con carriles
+NOTE  us50 drive: 9514 m at 45 m/s
+NOTE  us50 frames: Total frames rendered: 7413 Janky frames: 6999 (94.42%) 90th percentile: 48ms 
+PASS  us50: the simulated drive reached the end of the route
+PASS  us50: map drew 3D buildings
+NOTE  us50 buildings per frame: edificios=208 edificios=70 edificios=147 edificios=85 edificios=31 edificios=74 edificios=23 edificios=106 edificios=34 edificios=4 edificios=187 edificios=241 edificios=206 edificios=206 edificios=206 edificios=206 edificios=206 
+NOTE  baltimore: carriles: ruta con 4 maniobras, 3 con carriles
+NOTE  baltimore drive: 3734 m at 24.9 m/s
+NOTE  baltimore frames: Total frames rendered: 4125 Janky frames: 3794 (91.98%) 90th percentile: 69ms 
+PASS  baltimore: the simulated drive reached the end of the route
+PASS  baltimore: map drew 3D buildings
+NOTE  baltimore buildings per frame: edificios=190 edificios=151 edificios=90 edificios=115 edificios=70 edificios=3 edificios=15 edificios=216 edificios=99 edificios=47 
+PASS  phone-first: StradaOS's own route is off
+PASS  phone-first: the phone's turn banner shows
+PASS  phone-first: no lane arrows (the phone sends none)
+PASS  phone-first: map stays in 3D
+PASS  no crashes during the whole test
+PASS  voice «radio-turn» understood: «Route locked moving out in a quarter-mile turn right onto North Washington Street.» · 5.4 s · peak -4.8 dBFS · speech level -18.2 dBFS
+PASS  voice «radio-reroute» understood: «Missed it, new route plotted. In 500 feet, turn left onto Dover Street.» · 5.4 s · peak -2.4 dBFS · speech level -18.3 dBFS
+PASS  voice «radio-arrival» understood: «Talbot Health Center on your right, objective reached good work.» · 4.3 s · peak -4.9 dBFS · speech level -18.2 dBFS
+PASS  voice «clean-live» understood: «In 900 feet, turn left onto Dover Road and 3rd Street.» · 4.2 s · peak -4.7 dBFS · speech level -18.4 dBFS
+PASS  baltimore step 1 (turn right onto Light Street): no lane data, so no lanes guessed (arrow + distance)
+PASS  baltimore step 2 (new name straight onto South Calvert Street): straight ahead, no lanes shown
+PASS  baltimore step 3 (turn left onto East Lombard Street): lanes *4|1|1|1 · use [0] (OSRM: 4 lanes, use [0])
+PASS  baltimore step 3 (turn left onto East Lombard Street): those lanes lit up on screen while driving
+REVIEW  baltimore step 4 (turn left onto South Greene Street): map data has lanes *4|*5|1|1 here (end of the incoming road, one lane set), OSRM shows none
+PASS  baltimore step 5 (new name straight onto Russell Street): straight ahead, no lanes shown
+PASS  baltimore step 6 (turn straight onto Baltimore-Washington Parkway): no lane data, so no lanes guessed (arrow + distance)
+PASS  baltimore step 7 (off ramp slight right onto unnamed): lanes 1|*17 · use [1] (OSRM: 2 lanes, use [1])
+PASS  baltimore step 7 (off ramp slight right onto unnamed): those lanes lit up on screen while driving
+PASS  baltimore: the city turn shows its lanes
+PASS  baltimore: the next-turn banner only moves forward (8 changes, 0 jumps back)
+NOTE  baltimore: 2 maneuvers showed lanes
+PASS  easton step 1 (turn right onto Easton Parkway): no lane data, so no lanes guessed (arrow + distance)
+PASS  easton step 2 (turn left onto Peachblossom Road): lanes *4|1|32 · use [0] (OSRM: 3 lanes, use [0])
+PASS  easton step 2 (turn left onto Peachblossom Road): those lanes lit up on screen while driving
+PASS  easton step 3 (new name straight onto Idlewild Avenue): straight ahead, no lanes shown
+PASS  easton step 4 (turn left onto unnamed): no lane data, so no lanes guessed (arrow + distance)
+PASS  easton: the next-turn banner only moves forward (4 changes, 0 jumps back)
+NOTE  easton: 1 maneuvers showed lanes
+PASS  us50 step 1 (new name straight onto Fairview Avenue): straight ahead, no lanes shown
+PASS  us50 step 2 (on ramp right onto unnamed): no lane data, so no lanes guessed (arrow + distance)
+PASS  us50 step 3 (merge slight left onto Baltimore Beltway): no lane data, so no lanes guessed (arrow + distance)
+PASS  us50 step 4 (off ramp slight right onto unnamed): lanes 1|1|1|1|*16 · use [4] (OSRM: 5 lanes, use [4])
+PASS  us50 step 4 (off ramp slight right onto unnamed): those lanes lit up on screen while driving
+PASS  us50 step 5 (merge slight left onto unnamed): no lane data, so no lanes guessed (arrow + distance)
+PASS  us50 step 6 (off ramp slight right onto unnamed): lanes 1|1|1|1|*16 · use [4] (OSRM: 5 lanes, use [4])
+PASS  us50 step 6 (off ramp slight right onto unnamed): those lanes lit up on screen while driving
+PASS  us50 step 7 (turn slight right onto unnamed): lanes none · use [] (OSRM: 1 lanes, use [0])
+PASS  us50 step 8 (turn right onto Annapolis Road): no lane data, so no lanes guessed (arrow + distance)
+PASS  us50 step 9 (turn left onto unnamed): no lane data, so no lanes guessed (arrow + distance)
+PASS  us50 step 10 (turn right onto unnamed): no lane data, so no lanes guessed (arrow + distance)
+PASS  us50 step 11 (turn left onto unnamed): no lane data, so no lanes guessed (arrow + distance)
+PASS  us50: the highway exit/split shows its lanes
+PASS  us50: the next-turn banner only moves forward (11 changes, 0 jumps back)
+NOTE  us50: 2 maneuvers showed lanes

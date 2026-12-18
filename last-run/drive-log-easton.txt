@@ -1,0 +1,22 @@
+carriles: ruta con 3 maniobras, 1 con carriles
+nav: [1 icono=2 carriles=none en=38.77805,-76.08611] [2 icono=6 carriles=*4|1|32 en=38.76055,-76.07828] [3 icono=0 carriles=none en=38.76477,-76.07403] [4 icono=6 carriles=none en=38.76472,-76.06979] [5 icono=9 carriles=none en=38.76499,-76.06977] edificios=0 3d=true ruta=si telefono=no carrilesVisibles=no
+sin datos de carriles: flecha y distancia · paso 1 · icono=2
+nav: [1 icono=2 carriles=none en=38.77805,-76.08611] [2 icono=6 carriles=*4|1|32 en=38.76055,-76.07828] [3 icono=0 carriles=none en=38.76477,-76.07403] [4 icono=6 carriles=none en=38.76472,-76.06979] [5 icono=9 carriles=none en=38.76499,-76.06977] edificios=7 3d=true ruta=si telefono=no carrilesVisibles=no
+nav: [1 icono=2 carriles=none en=38.77805,-76.08611] [2 icono=6 carriles=*4|1|32 en=38.76055,-76.07828] [3 icono=0 carriles=none en=38.76477,-76.07403] [4 icono=6 carriles=none en=38.76472,-76.06979] [5 icono=9 carriles=none en=38.76499,-76.06977] edificios=32 3d=true ruta=si telefono=no carrilesVisibles=no
+nav: [1 icono=2 carriles=none en=38.77805,-76.08611] [2 icono=6 carriles=*4|1|32 en=38.76055,-76.07828] [3 icono=0 carriles=none en=38.76477,-76.07403] [4 icono=6 carriles=none en=38.76472,-76.06979] [5 icono=9 carriles=none en=38.76499,-76.06977] edificios=11 3d=true ruta=si telefono=no carrilesVisibles=no
+nav: [1 icono=2 carriles=none en=38.77805,-76.08611] [2 icono=6 carriles=*4|1|32 en=38.76055,-76.07828] [3 icono=0 carriles=none en=38.76477,-76.07403] [4 icono=6 carriles=none en=38.76472,-76.06979] [5 icono=9 carriles=none en=38.76499,-76.06977] edificios=28 3d=true ruta=si telefono=no carrilesVisibles=no
+carriles mostrados: *4|1|32 · paso 2 · icono=6
+nav: [1 icono=2 carriles=none en=38.77805,-76.08611] [2 icono=6 carriles=*4|1|32 en=38.76055,-76.07828] [3 icono=0 carriles=none en=38.76477,-76.07403] [4 icono=6 carriles=none en=38.76472,-76.06979] [5 icono=9 carriles=none en=38.76499,-76.06977] edificios=17 3d=true ruta=si telefono=no carrilesVisibles=si
+nav: [1 icono=2 carriles=none en=38.77805,-76.08611] [2 icono=6 carriles=*4|1|32 en=38.76055,-76.07828] [3 icono=0 carriles=none en=38.76477,-76.07403] [4 icono=6 carriles=none en=38.76472,-76.06979] [5 icono=9 carriles=none en=38.76499,-76.06977] edificios=12 3d=true ruta=si telefono=no carrilesVisibles=si
+sin datos de carriles: flecha y distancia · paso 3 · icono=0
+nav: [1 icono=2 carriles=none en=38.77805,-76.08611] [2 icono=6 carriles=*4|1|32 en=38.76055,-76.07828] [3 icono=0 carriles=none en=38.76477,-76.07403] [4 icono=6 carriles=none en=38.76472,-76.06979] [5 icono=9 carriles=none en=38.76499,-76.06977] edificios=38 3d=true ruta=si telefono=no carrilesVisibles=no
+sin datos de carriles: flecha y distancia · paso 4 · icono=6
+nav: [1 icono=2 carriles=none en=38.77805,-76.08611] [2 icono=6 carriles=*4|1|32 en=38.76055,-76.07828] [3 icono=0 carriles=none en=38.76477,-76.07403] [4 icono=6 carriles=none en=38.76472,-76.06979] [5 icono=9 carriles=none en=38.76499,-76.06977] edificios=5 3d=true ruta=si telefono=no carrilesVisibles=no
+nav: edificios=4 3d=true ruta=no telefono=no carrilesVisibles=no
+nav: edificios=4 3d=true ruta=no telefono=no carrilesVisibles=no
+nav: edificios=4 3d=true ruta=no telefono=no carrilesVisibles=no
+nav: edificios=4 3d=true ruta=no telefono=no carrilesVisibles=no
+nav: edificios=4 3d=true ruta=no telefono=no carrilesVisibles=no
+nav: edificios=4 3d=true ruta=no telefono=no carrilesVisibles=no
+nav: edificios=4 3d=true ruta=no telefono=no carrilesVisibles=no
+nav: edificios=4 3d=true ruta=no telefono=no carrilesVisibles=no

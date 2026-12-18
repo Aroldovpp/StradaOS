@@ -1,0 +1,4 @@
+full+zh → OK 54 3.007625 2.27 | 
+one-voice+zh → FAILED | /project/sherpa-onnx/csrc/offline-tts-kokoro-model.cc:Init:200 Corrupted --kokoro-voices 'probe/kokoro-int8-multi-lang-v1_0/voices-one.bin'. Expected #floats: 7050240, actual: 130560
+one-voice, en only → FAILED | /project/sherpa-onnx/csrc/offline-tts-kokoro-model.cc:Init:200 Corrupted --kokoro-voices 'probe/kokoro-int8-multi-lang-v1_0/voices-one.bin'. Expected #floats: 7050240, actual: 130560
+one-voice, en only, no lexicon → FAILED | /project/sherpa-onnx/csrc/offline-tts-kokoro-model.cc:Init:200 Corrupted --kokoro-voices 'probe/kokoro-int8-multi-lang-v1_0/voices-one.bin'. Expected #floats: 7050240, actual: 130560

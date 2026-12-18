@@ -1,0 +1,29 @@
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <int name="map_provider" value="1" />
+    <string name="city_key">39.24,-123.15</string>
+    <boolean name="setup_done" value="true" />
+    <long name="try_conf_at" value="1797569502380" />
+    <string name="dock_3_name">Mi app</string>
+    <boolean name="theme_last_dark" value="true" />
+    <string name="user_name">Aroldo test</string>
+    <string name="dock_3">app:com.android.calendar/com.android.calendar.AllInOneActivity</string>
+    <string name="dock_2">fn:music</string>
+    <long name="first_use" value="1797569506433" />
+    <string name="nav_voice_style">copilot</string>
+    <boolean name="try_on" value="false" />
+    <string name="city_name">Ukiah</string>
+    <float name="sun_lon" value="-123.15003" />
+    <string name="lang">en</string>
+    <float name="sun_lat" value="39.237255" />
+    <string name="try_api">https://stradaos-pruebas.stradaoslauncher.workers.dev</string>
+    <float name="last_lon" value="-123.15003" />
+    <boolean name="layout_mig_222" value="true" />
+    <boolean name="panel_glow" value="true" />
+    <int name="opens" value="3" />
+    <boolean name="prefer_spotify" value="true" />
+    <boolean name="home_never" value="true" />
+    <string name="spotify_from">phone</string>
+    <float name="last_lat" value="39.237255" />
+    <int name="try_min" value="30" />
+</map>

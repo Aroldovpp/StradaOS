@@ -1,0 +1,85 @@
+{
+ "F-1-turn": {
+  "heard": "Route locked moving out in a quarter-mile turn right onto North Washington Street.",
+  "missing": [],
+  "lufs": -15.8,
+  "peak": -2.7,
+  "f0": 111,
+  "secs": 5.61,
+  "synth_rtf": 0.319
+ },
+ "F-2-reroute": {
+  "heard": "Missed it, new route plotted. In 500 feet, turn left on a Dover Street.",
+  "missing": [],
+  "lufs": -15.7,
+  "peak": -1.8,
+  "f0": 107,
+  "secs": 5.58,
+  "synth_rtf": 0.316
+ },
+ "F-3-arrival": {
+  "heard": "Talbot Health Center on your right, objective reached good work.",
+  "missing": [],
+  "lufs": -15.8,
+  "peak": -2.8,
+  "f0": 111,
+  "secs": 4.66,
+  "synth_rtf": 0.322
+ },
+ "G-1-turn": {
+  "heard": "Route locked moving out, in a quarter-mile turn right onto North Washington Street.",
+  "missing": [],
+  "lufs": -16.2,
+  "peak": -1.5,
+  "f0": 97,
+  "secs": 5.61,
+  "synth_rtf": 0.321
+ },
+ "G-2-reroute": {
+  "heard": "Missed it, new route plotted. In 500 feet, turn left on a Dover Street.",
+  "missing": [],
+  "lufs": -16.1,
+  "peak": -1.5,
+  "f0": 99,
+  "secs": 5.58,
+  "synth_rtf": 0.314
+ },
+ "G-3-arrival": {
+  "heard": "Talbot Health Center on your right. Objective reached good work.",
+  "missing": [],
+  "lufs": -16.0,
+  "peak": -1.5,
+  "f0": 94,
+  "secs": 4.66,
+  "synth_rtf": 0.332
+ },
+ "H-1-turn": {
+  "heard": "Route locked moving out, in a quarter mile turn right onto North Washington Street.",
+  "missing": [],
+  "lufs": -15.8,
+  "peak": -2.8,
+  "f0": 117,
+  "secs": 5.67,
+  "synth_rtf": 0.297
+ },
+ "H-2-reroute": {
+  "heard": "Missed it, new route plotted. In 500 feet, turn left on a Dover Street.",
+  "missing": [],
+  "lufs": -15.9,
+  "peak": -2.1,
+  "f0": 114,
+  "secs": 5.38,
+  "synth_rtf": 0.302
+ },
+ "H-3-arrival": {
+  "heard": "Tell Bot Health Center on your right. Objective reached good work.",
+  "missing": [
+   "talbot health center"
+  ],
+  "lufs": -15.7,
+  "peak": -1.6,
+  "f0": 126,
+  "secs": 4.52,
+  "synth_rtf": 0.312
+ }
+}

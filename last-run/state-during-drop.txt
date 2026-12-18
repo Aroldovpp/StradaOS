@@ -1,0 +1,1 @@
+PRUEBA crv-estado: titulo=Song Four artista=Artist Four origen=ph app=companion caratula=300x300#fffdd835 sonando=false voz=copilot/true marcador=png/true/1.35 bordes=true azul=true spotify=true/phone cuadrada=true companion=Wi-Fi nombre=Aroldo test
